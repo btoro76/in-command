@@ -1,6 +1,6 @@
-import { CONTINENTS, TERRITORIES, SEA_ROUTES } from './map-data.js?v=4';
-import * as E from './engine.js?v=4';
-import * as AI from './ai.js?v=4';
+import { CONTINENTS, TERRITORIES, SEA_ROUTES } from './map-data.js?v=5';
+import * as E from './engine.js?v=5';
+import * as AI from './ai.js?v=5';
 
 const COLORS = [
   { name: 'Blue', hex: '#3b82f6' }, { name: 'Red', hex: '#ef4444' }, { name: 'Green', hex: '#22c55e' },
@@ -8,6 +8,7 @@ const COLORS = [
 ];
 const LEADERS = ['Elizabeth I', 'Washington', 'Genghis Khan', 'Catherine', 'Isabella', 'Bismarck', 'Cleopatra'];
 const CARD_GLYPH = { infantry: '⚔', cavalry: '♞', artillery: '✸', wild: '★' };
+const CONT_COLOR = { north_america: '#d9a441', south_america: '#d0654a', europe: '#5b8fd0', africa: '#c98a3a', asia: '#4fa36b', australia: '#a06cc0' };
 const SAVE_KEY = 'risk-save-v2';
 const HUMAN = 0;
 // Where each army token sits, offset from the original label anchor; a few hand nudges.
@@ -21,9 +22,9 @@ const svg = $('#map'), lands = $('#lands'), tokens = $('#tokens');
 const el = {}, tok = {};
 
 let g = null;
-let speed = 2;
+let speed = 1;
 let ui = freshUI();
-let aiRunning = false, skipAI = false;
+let aiRunning = false, skipAI = false, aiFocus = null;
 let setupChoice = { color: 0, opponents: 3 };
 
 function freshUI() {
@@ -205,7 +206,7 @@ function renderMap() {
     if (reach) { target = reach.has(id); dim = id !== ui.sel && !target; }
     if (g.occupy && g.current === HUMAN) { dim = id !== g.occupy.from && id !== g.occupy.to; }
     if (ui.hoverContinent) dim = t.continent !== ui.hoverContinent;
-    node.classList.toggle('sel', id === ui.sel || id === ui.target || id === ui.fortTo);
+    node.classList.toggle('sel', id === ui.sel || id === ui.target || id === ui.fortTo || (aiFocus && (id === aiFocus.from || id === aiFocus.to)));
     node.classList.toggle('target', target && id !== ui.target && id !== ui.fortTo);
     node.classList.toggle('dim', dim);
 
@@ -216,8 +217,58 @@ function renderMap() {
     c.style.stroke = p.color;
     if (prevArmies[id] !== undefined && prevArmies[id] !== n) {
       tk.classList.remove('bump'); void tk.getBBox(); tk.classList.add('bump');
+      if (!skipAI) floatNum(id, n - prevArmies[id]);
     }
     prevArmies[id] = n;
+  }
+}
+
+// ---------- Map effects: floating +/- numbers and move arrows ----------
+
+const NS = 'http://www.w3.org/2000/svg';
+const fx = $('#fx');
+function floatNum(id, delta) {
+  const s = tokenScale, [x, y] = pos[id];
+  const t = document.createElementNS(NS, 'text');
+  t.setAttribute('class', 'float ' + (delta > 0 ? 'up' : 'down'));
+  t.setAttribute('x', x + 9 * s); t.setAttribute('y', y - 7 * s);
+  t.style.fontSize = 11 * s + 'px';
+  t.style.setProperty('--rise', -16 * s + 'px');
+  t.textContent = (delta > 0 ? '+' : '−') + Math.abs(delta);
+  fx.append(t);
+  setTimeout(() => t.remove(), 1500);
+}
+let arrowEls = [];
+function clearArrow() { arrowEls.forEach(e => e.remove()); arrowEls = []; }
+function drawArrow(from, to, color) {
+  clearArrow();
+  const s = tokenScale, r = 10 * s;
+  let [x1, y1] = pos[from], [x2, y2] = pos[to];
+  const segs = [];
+  if (Math.abs(x2 - x1) > base.w / 2) {            // Alaska <-> Kamchatka wraps around the world
+    const dir = x2 > x1 ? -1 : 1;
+    segs.push([x1, y1, x1 + dir * 40 * s, y1, false], [x2 - dir * 40 * s, y2, x2, y2, true]);
+  } else segs.push([x1, y1, x2, y2, true]);
+  for (const [ax, ay, bx, by, head] of segs) {
+    const len = Math.hypot(bx - ax, by - ay) || 1, ux = (bx - ax) / len, uy = (by - ay) / len;
+    const sx = ax + ux * r * 0.9, sy = ay + uy * r * 0.9;
+    const ex = head ? bx - ux * r * 1.1 : bx, ey = head ? by - uy * r * 1.1 : by;
+    for (const cls of ['arrow-shadow', 'arrow']) {
+      const p = document.createElementNS(NS, 'path');
+      p.setAttribute('d', `M${sx} ${sy} L${ex} ${ey}`);
+      p.setAttribute('class', cls);
+      p.style.strokeWidth = (cls === 'arrow' ? 2.6 : 5.5) * s + 'px';
+      if (cls === 'arrow') { p.style.stroke = color; p.style.setProperty('--dash', 6 * s); }
+      fx.append(p); arrowEls.push(p);
+    }
+    if (head) {
+      const h = 7 * s, px = -uy, py = ux;
+      const tip = `M${ex + ux * h * 0.6} ${ey + uy * h * 0.6} L${ex - ux * h + px * h * 0.7} ${ey - uy * h + py * h * 0.7} L${ex - ux * h - px * h * 0.7} ${ey - uy * h - py * h * 0.7}Z`;
+      const a = document.createElementNS(NS, 'path');
+      a.setAttribute('d', tip); a.setAttribute('class', 'arrow-head'); a.style.fill = color;
+      a.style.strokeWidth = 1.5 * s + 'px';
+      fx.append(a); arrowEls.push(a);
+    }
   }
 }
 
@@ -234,7 +285,7 @@ function renderPhases() {
     li.classList.toggle('done', i > -1 && k < i);
   });
   document.documentElement.style.setProperty('--accent', E.cur(g).color);
-  $('#turn').textContent = g.phase === 'setup' ? 'Setup' : `Round ${g.turn}`;
+  $('#turn').textContent = g.phase === 'setup' ? 'Opening placement' : `Round ${g.turn}`;
 }
 
 function renderPlayers() {
@@ -267,14 +318,6 @@ function renderContinents() {
   }).join('');
 }
 
-let logLen = 0;
-function renderLog() {
-  if (g.log.length === logLen) return;
-  logLen = g.log.length;
-  const box = $('#log');
-  box.innerHTML = g.log.slice(-80).reverse().map(l => `<li class="${l.kind}">${esc(l.text)}</li>`).join('');
-}
-
 function renderAction() {
   const box = $('#action');
   const p = E.cur(g);
@@ -293,9 +336,8 @@ function renderAction() {
   const amountSeg = `<div class="seg" id="amount">${[1, 5, 'All'].map(v => `<button data-v="${v}" class="${ui.amount === v ? 'on' : ''}">${v === 'All' ? 'All' : '+' + v}</button>`).join('')}</div>`;
 
   if (g.phase === 'setup') {
-    box.innerHTML = head + `<div class="stat-row"><span class="big-num">${res}</span><small>armies to place</small></div>
-      <p class="hint">Tap your territories to station your starting armies.</p>${amountSeg}
-      <div class="row"><button class="btn" id="auto">Auto-place</button></div>`;
+    box.innerHTML = head + `<div class="stat-row"><span class="big-num">${res}</span><small>armies to place</small><button class="btn push" id="auto">Auto-place</button></div>
+      <p class="hint">Tap your territories to station your starting armies.</p>${amountSeg}`;
     bindAmount();
     $('#auto').onclick = () => { AI.placeSetupAI(g); afterSetupPlace(); };
     return;
@@ -303,12 +345,12 @@ function renderAction() {
 
   if (g.phase === 'reinforce') {
     const cards = human().cards.length, forced = E.mustTrade(g), hasSet = !!E.bestSet(g, HUMAN);
-    box.innerHTML = head + `<div class="stat-row"><span class="big-num">${res}</span><small>reinforcements</small></div>
+    box.innerHTML = head + `<div class="stat-row"><span class="big-num">${res}</span><small>reinforcements</small>${res ? '<button class="btn push" id="auto">Auto-place</button>' : ''}</div>
       <p class="hint">${forced ? 'You hold 5+ cards and must trade a set first.' : res ? 'Tap your territories to place armies.' : 'All placed. Trade another set or start attacking.'}</p>
       ${res ? amountSeg : ''}
       <div class="row">
         <button class="btn badge ${forced ? 'warn' : ''}" id="cards" ${cards ? `data-n="${cards}"` : ''}>Cards</button>
-        ${res ? `<button class="btn" id="auto">Auto-place</button>` : `<button class="btn primary" id="go-attack" ${forced ? 'disabled' : ''}>Attack ›</button>`}
+        ${res ? '' : `<button class="btn primary" id="go-attack" ${forced ? 'disabled' : ''}>Attack ›</button>`}
       </div>`;
     bindAmount();
     $('#cards').onclick = openCards;
@@ -407,7 +449,7 @@ function rollHTML() {
 }
 
 function phaseName() {
-  return { setup: 'Setup', reinforce: 'Reinforce', attack: g.occupy ? 'Occupy' : 'Attack', fortify: 'Fortify', gameover: 'Game over' }[g.phase];
+  return { setup: 'Opening placement', reinforce: 'Reinforce', attack: g.occupy ? 'Occupy' : 'Attack', fortify: 'Fortify', gameover: 'Game over' }[g.phase];
 }
 
 function aiHint() {
@@ -420,7 +462,7 @@ function aiHint() {
 
 function render() {
   if (!g) return;
-  renderPhases(); renderMap(); renderAction(); renderPlayers(); renderContinents(); renderLog();
+  renderPhases(); renderMap(); renderAction(); renderPlayers(); renderContinents();
 }
 
 // ---------- Human input ----------
@@ -519,16 +561,30 @@ function renderCards() {
   const hand = human().cards;
   const canTrade = myTurn() && (g.phase === 'reinforce' || (g.phase === 'attack' && hand.length >= 6)) && !g.occupy;
   $('#cards-sub').textContent = `Next set is worth ${E.tradeValue(g.trades)} armies.` + (hand.length >= 5 ? ' You must trade.' : '');
-  $('#hand').innerHTML = hand.length ? hand.map(c => `
-    <button class="card ${picked.includes(c.id) ? 'on' : ''} ${c.territory && g.owner[c.territory] === HUMAN ? 'mine' : ''}" data-id="${c.id}">
-      <span class="glyph">${CARD_GLYPH[c.type]}</span>
-      <span><span class="type">${c.type}</span><br><span class="terr">${c.territory ? E.T[c.territory].name : 'Completes any set'}</span></span>
-    </button>`).join('') : '<p class="empty">No cards yet. Capture a territory on your turn to earn one.</p>';
+  $('#hand').innerHTML = hand.length ? hand.map(cardHTML).join('') : '<p class="empty">No cards yet. Capture a territory on your turn to earn one.</p>';
   const sel = hand.filter(c => picked.includes(c.id));
   const btn = $('#cards-trade');
   btn.disabled = !(canTrade && E.isSet(sel));
   btn.textContent = canTrade ? `Trade for ${E.tradeValue(g.trades)}` : 'Trade on your reinforce phase';
   $('#cards-close').disabled = canTrade && (hand.length >= 6 || (g.phase === 'reinforce' && hand.length >= 5));
+}
+function cardHTML(c) {
+  const on = picked.includes(c.id) ? 'on' : '';
+  if (!c.territory) {
+    return `<button class="card wild ${on}" data-id="${c.id}" style="--cc:#e2b93b">
+      <span class="card-name">Wild</span>
+      <span class="card-art wild-art"><span>⚔</span><span>♞</span><span>✸</span></span>
+      <span class="card-foot"><span class="card-unit">★</span><span class="card-type">Any set</span></span>
+    </button>`;
+  }
+  const t = E.T[c.territory], b = el[t.id].getBBox(), pad = Math.max(b.width, b.height) * 0.08;
+  const mine = g.owner[t.id] === HUMAN;
+  return `<button class="card ${on} ${mine ? 'mine' : ''}" data-id="${c.id}" style="--cc:${CONT_COLOR[t.continent]}">
+    <span class="card-name">${t.name}</span>
+    <svg class="card-art" viewBox="${b.x - pad} ${b.y - pad} ${b.width + pad * 2} ${b.height + pad * 2}" preserveAspectRatio="xMidYMid meet"><path d="${t.d}"/></svg>
+    <span class="card-foot"><span class="card-unit">${CARD_GLYPH[c.type]}</span><span class="card-type">${c.type}</span></span>
+    ${mine ? '<span class="card-badge">+2</span>' : ''}
+  </button>`;
 }
 $('#hand').onclick = e => {
   const id = e.target.closest('.card')?.dataset.id;
@@ -550,8 +606,10 @@ $('#cards-close').onclick = () => { $('#cards-modal').hidden = true; };
 // ---------- AI turns ----------
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-const DELAY = { setupAll: 120, place: 380, trade: 700, attack: 520, occupy: 260, fortify: 600, endTurn: 300, endReinforce: 150, endAttack: 150, endSetupPass: 60 };
+// Base pauses (ms) at Normal speed; Relaxed and Fast scale these.
+const DELAY = { setupAll: 450, place: 950, trade: 1500, attack: 1050, occupy: 800, fortify: 1500, endTurn: 500, endReinforce: 350, endAttack: 450, endSetupPass: 100 };
 
+let announced = null;
 async function runAI() {
   if (aiRunning) return;
   aiRunning = true;
@@ -560,23 +618,48 @@ async function runAI() {
   try {
     while (g.phase !== 'gameover' && g.current !== HUMAN) {
       if (!human().alive) break;
+      const p = E.cur(g);
+      if (!skipAI && g.phase === 'reinforce' && announced !== `${g.turn}:${p.id}`) {
+        announced = `${g.turn}:${p.id}`;
+        toast(`${p.name}'s turn`, p.color);
+        render();
+        await sleep(900 / speed);
+      }
       const a = AI.nextAction(g);
+      // Show the intent first: highlight both territories and draw the arrow, then act.
+      if (!skipAI && (a?.type === 'attack' || a?.type === 'fortify') && (aiFocus?.from !== a.from || aiFocus?.to !== a.to)) {
+        aiFocus = { from: a.from, to: a.to };
+        drawArrow(a.from, a.to, a.type === 'attack' ? p.color : '#e6edf3');
+        ui.showRoll = null;
+        render();
+        await sleep((a.type === 'attack' ? 750 : 600) / speed);
+      }
+      const owner = a?.type === 'attack' ? g.owner[a.to] : null;
       if (!a || !AI.apply(g, a)) { console.error('AI stuck', a); break; }
       if (skipAI) continue;
+      let extra = 0;
       if (a.type === 'attack') {
         const r = g.lastRoll;
         ui.showRoll = { ...r, summary: describe(r) };
         flash(a.to);
-        if (r.conquered && g.owner[a.to] !== HUMAN && r.to && E.T[r.to]) { /* captured */ }
+        if (r.attLoss) flash(a.from);
+        if (r.conquered) {
+          toast(`${p.name} took ${E.T[a.to].name}` + (owner === HUMAN ? ' from you' : ''), p.color);
+          extra = 500;
+        }
       }
-      if (a.type === 'trade') toast(`${E.cur(g).name} traded cards`, E.cur(g).color);
-      if (a.type === 'endTurn' || a.type === 'fortify') ui.showRoll = null;
+      if (a.type === 'trade') toast(`${p.name} traded cards for armies`, p.color);
+      if (a.type === 'place') flash(a.id);
+      if (['endAttack', 'endTurn', 'fortify', 'place', 'endReinforce'].includes(a.type)) { aiFocus = null; ui.showRoll = a.type === 'fortify' ? null : ui.showRoll; }
       render();
-      await sleep((DELAY[a.type] ?? 200) / speed);
+      await sleep(((DELAY[a.type] ?? 300) + extra) / speed);
+      if (a.type === 'fortify' || a.type === 'endAttack') clearArrow();
     }
   } finally {
     aiRunning = false;
     skipAI = false;
+    aiFocus = null;
+    clearArrow();
     ui = { ...freshUI(), amount: ui.amount };
     save();
     render();
@@ -640,7 +723,6 @@ $('#continue').onclick = () => { g = loadSave(); if (g) start(); };
 function start() {
   $('#setup').hidden = true;
   $('#end-modal').hidden = true;
-  logLen = 0;
   Object.keys(prevArmies).forEach(k => delete prevArmies[k]);
   ui = freshUI();
   resetView();
@@ -653,12 +735,6 @@ function start() {
 
 // ---------- Misc wiring ----------
 
-$('#tabs').onclick = e => {
-  const t = e.target.dataset.tab;
-  if (!t) return;
-  document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === t));
-  document.querySelectorAll('[data-panel]').forEach(p => (p.hidden = p.dataset.panel !== t));
-};
 $('#continents').addEventListener('pointerover', e => {
   const c = e.target.closest('li')?.dataset.c;
   if (c !== ui.hoverContinent) { ui.hoverContinent = c; renderMap(); }
