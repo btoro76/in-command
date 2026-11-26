@@ -262,10 +262,16 @@ legend { color: var(--muted); font-size: 12px; font-weight: 600; padding: 0; mar
   .brand { font-size: 13px; letter-spacing: .2em; }
   .turn { display: none; }
   .action-card { padding: 12px; gap: 10px; }
-  .map-tools { right: auto; left: 6px; bottom: 6px; flex-direction: row; }
+  .map-tools { right: auto; left: 6px; bottom: auto; top: 6px; }
   .toast { top: 8px; font-size: 13px; padding: 6px 12px; white-space: nowrap; }
   .map-tools .icon-btn { width: 30px; height: 30px; font-size: 14px; background: rgba(23, 33, 44, .85); }
 }
 @media (max-width: 420px) {
   .phases li { padding: 4px 6px; letter-spacing: 0; }
+}
+
+/* Touchscreens zoom with a pinch: hide +/−, show "fit map" only once zoomed in. */
+@media (pointer: coarse) {
+  #zoom-in, #zoom-out { display: none; }
+  .board:not(.zoomed) .map-tools { display: none; }
 }

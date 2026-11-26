@@ -72,7 +72,23 @@ function buildMap() {
 // ---------- Pan & zoom ----------
 
 let base, vb;
-function setViewBox() { svg.setAttribute('viewBox', `${vb.x} ${vb.y} ${vb.w} ${vb.h}`); }
+function setViewBox() {
+  svg.setAttribute('viewBox', `${vb.x} ${vb.y} ${vb.w} ${vb.h}`);
+  $('#board').classList.toggle('zoomed', vb.w < base.w * 0.98);
+  scaleTokens();
+}
+// Keep army tokens readable on small screens: never smaller than ~16px across on screen.
+let tokenScale = 1;
+function scaleTokens() {
+  const r = svg.getBoundingClientRect();
+  if (!r.width || !r.height) return;
+  const unitsPerPx = Math.max(vb.w / r.width, vb.h / r.height);
+  const s = Math.max(1, unitsPerPx * 1.05);
+  if (Math.abs(s - tokenScale) < 0.01) return;
+  tokenScale = s;
+  for (const id in tok) tok[id].setAttribute('transform', `translate(${pos[id][0]} ${pos[id][1]}) scale(${s.toFixed(3)})`);
+}
+new ResizeObserver(() => scaleTokens()).observe(document.querySelector('#board'));
 function toSvg(cx, cy) {
   const pt = svg.createSVGPoint(); pt.x = cx; pt.y = cy;
   return pt.matrixTransform(svg.getScreenCTM().inverse());
