@@ -1,6 +1,6 @@
-import { CONTINENTS, TERRITORIES, SEA_ROUTES } from './map-data.js';
-import * as E from './engine.js';
-import * as AI from './ai.js';
+import { CONTINENTS, TERRITORIES, SEA_ROUTES } from './map-data.js?v=4';
+import * as E from './engine.js?v=4';
+import * as AI from './ai.js?v=4';
 
 const COLORS = [
   { name: 'Blue', hex: '#3b82f6' }, { name: 'Red', hex: '#ef4444' }, { name: 'Green', hex: '#22c55e' },

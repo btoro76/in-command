@@ -1,5 +1,5 @@
 // Classic Risk rules. Pure state + functions, no DOM, so it can be tested in Node.
-import { CONTINENTS, TERRITORIES } from './map-data.js';
+import { CONTINENTS, TERRITORIES } from './map-data.js?v=4';
 
 export const T = Object.fromEntries(TERRITORIES.map(t => [t.id, t]));
 export const IDS = TERRITORIES.map(t => t.id);
