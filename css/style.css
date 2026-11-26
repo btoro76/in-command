@@ -250,19 +250,21 @@ legend { color: var(--muted); font-size: 12px; font-weight: 600; padding: 0; mar
 
 /* ---------- Mobile ---------- */
 @media (max-width: 900px) {
-  body { overflow: hidden; }
-  .layout { grid-template-columns: 1fr; grid-template-rows: minmax(0, 1fr) auto; }
-  .side { border-left: 0; border-top: 1px solid var(--line); max-height: 52vh; overflow-y: auto; }
+  /* Phones: a normal scrolling page. The map keeps the board's own shape so it always fits. */
+  html, body { height: auto; }
+  body { overflow-x: hidden; overflow-y: auto; display: block; }
+  .topbar { position: sticky; top: 0; z-index: 10; gap: 8px; padding: 8px 10px; padding-top: max(8px, env(safe-area-inset-top)); }
+  .layout { display: block; }
+  .board { aspect-ratio: var(--map-ar, 1.45); width: 100%; max-height: 62dvh; min-height: 0; }
+  .side { border-left: 0; border-top: 1px solid var(--line); max-height: none; overflow: visible; padding-bottom: env(safe-area-inset-bottom); }
   .tab-panels { flex: none; overflow: visible; }
-  .tabs { position: sticky; top: 0; background: var(--panel); z-index: 1; }
-  .board { min-height: 40vh; }
   .phases li { padding: 4px 8px; font-size: 10px; }
-  .topbar { gap: 8px; padding: 8px 10px; padding-top: max(8px, env(safe-area-inset-top)); }
   .brand { font-size: 13px; letter-spacing: .2em; }
   .turn { display: none; }
   .action-card { padding: 12px; gap: 10px; }
-  .side { padding-bottom: env(safe-area-inset-bottom); }
-  .map-tools { right: 8px; bottom: 8px; }
+  .map-tools { right: auto; left: 6px; bottom: 6px; flex-direction: row; }
+  .toast { top: 8px; font-size: 13px; padding: 6px 12px; white-space: nowrap; }
+  .map-tools .icon-btn { width: 30px; height: 30px; font-size: 14px; background: rgba(23, 33, 44, .85); }
 }
 @media (max-width: 420px) {
   .phases li { padding: 4px 6px; letter-spacing: 0; }

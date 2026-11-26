@@ -66,6 +66,7 @@ function buildMap() {
   Object.entries({ x: base.x - 2000, y: base.y - 2000, width: base.w + 4000, height: base.h + 4000 }).forEach(([k, v]) => sea.setAttribute(k, v));
   vb = { ...base };
   setViewBox();
+  $('#board').style.setProperty('--map-ar', (base.w / base.h).toFixed(3));
 }
 
 // ---------- Pan & zoom ----------
