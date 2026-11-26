@@ -1,16 +1,18 @@
 # Risk
 
+**▶ Play: https://btoro76.github.io/risk/**
+
 The classic game of global domination, in the browser. Plain HTML, CSS and JavaScript — no build step.
 
 ## Play
 
-Open `index.html` through any static server (ES modules don't load from `file://`):
+Play online at the link above, or run it locally through any static server (ES modules don't load from `file://`):
 
 ```bash
 python3 -m http.server   # then open http://localhost:8000
 ```
 
-It also works as-is on GitHub Pages. The game autosaves in the browser, so you can close the tab and continue later.
+It's hosted on GitHub Pages from the `master` branch. The game autosaves in the browser, so you can close the tab and continue later.
 
 ## Rules (classic)
 
