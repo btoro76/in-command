@@ -35,4 +35,4 @@ The original board and connections are unchanged. Reinforce, attack and fortify 
 npm test
 ```
 
-Originally forked from [rzencoder/risk](https://github.com/rzencoder/risk).
+Originally forked from [rzencoder/risk](https://github.com/rzencoder/risk). 
