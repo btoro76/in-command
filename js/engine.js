@@ -1,11 +1,11 @@
 // Classic Risk rules. Pure state + functions, no DOM, so it can be tested in Node.
-import { CONTINENTS, TERRITORIES } from './map-data.js?v=6';
+import { CONTINENTS, TERRITORIES } from './map-data.js?v=7';
 
 export const T = Object.fromEntries(TERRITORIES.map(t => [t.id, t]));
 export const IDS = TERRITORIES.map(t => t.id);
 export const START_ARMIES = { 2: 40, 3: 35, 4: 30, 5: 25, 6: 20 };
 export const CARD_TYPES = ['recruitment','intelligence','fortifications','offensive-surge','diplomacy','mobilization','treaty','espionage'];
-export const CARD_WEIGHTS = [20,15,15,10,10,10,10,10];
+export const CARD_WEIGHTS = [0,20,15,15,15,15,10,10];
 
 export function rng(seed = Date.now()) {
   let s = seed >>> 0 || 1;
@@ -135,13 +135,14 @@ export function endReinforce(g) {
 
 // ---------- Cards ----------
 
+function awardCard(g,type){ const card={id:'card-'+(++g.cardSerial),type}; cur(g).cards.push(card); return card; }
 export function buyCard(g) {
   const p = cur(g);
   if (!canUseCards(g) || g.bought || p.cash < 10) return null;
   let r = g.rand() * 100, i = 0;
   while (i < CARD_WEIGHTS.length-1 && r >= CARD_WEIGHTS[i]) r -= CARD_WEIGHTS[i++];
-  const card = {id: 'card-' + (++g.cardSerial), type: CARD_TYPES[i]};
-  p.cash -= 10; p.cards.push(card); g.bought = true;
+  const card = awardCard(g,CARD_TYPES[i]);
+  p.cash -= 10; g.bought = true;
   say(g, p.name + ' purchased a card', 'card');
   return card;
 }
@@ -150,20 +151,18 @@ export const truce = (g,a,b) => g.truces.some(t => (t.initiator===a && t.other==
 export function playCard(g,id,opts={}) {
   const p=cur(g), c=p.cards.find(x=>x.id===id);
   if (!c || !canUseCards(g) || g.played) return false;
-  const n=Number(opts.n), cost=c.type==='recruitment'?10*n:10;
-  if (!Number.isInteger(cost)||cost<10||p.cash<cost) return false;
+  const n=Number(opts.n), cost=c.type==='recruitment'?10*n:0;
+  if (!Number.isInteger(cost)||cost<0||p.cash<cost) return false;
   const target=g.players[opts.target], territory=opts.territory;
   const validTarget=target && target.alive && target.id!==p.id;
   const own= territory && g.owner[territory]===p.id;
   if(c.type==='recruitment' && (!Number.isInteger(n)||n<1||n>5||!own)) return false;
   if(c.type==='fortifications' && (!own||g.fortified[territory])) return false;
-  if(c.type==='offensive-surge' && (!own||g.armies[territory]<2||g.phase==='fortify')) return false;
+  if(c.type==='offensive-surge' && (!own||g.phase==='fortify')) return false;
   if(['diplomacy','espionage','treaty'].includes(c.type)&&!validTarget) return false;
   if(c.type==='diplomacy' && truce(g,p.id,target.id)) return false;
-  if(c.type==='espionage' && !target.cards.length) return false;
   if(c.type==='treaty' && (!opts.accepted || !target.cards.length || p.cards.length<2 || !p.cards.some(x=>x.id===opts.offer && x.id!==id))) return false;
   const opponents=g.players.filter(x=>x.alive&&x.id!==p.id);
-  if(c.type==='intelligence'&&!opponents.some(x=>x.cards.length)) return false;
   p.cash-=cost; p.cards=p.cards.filter(x=>x.id!==id);g.played=true;
   const steal=(victim,all)=>{
     const intel=victim.cards.find(x=>x.type==='intelligence');
@@ -189,12 +188,13 @@ export const defenseStrength=(g,id)=>g.fortified[id]?g.armies[id]*2-(g.damage[id
 
 // ---------- Attack ----------
 
+export function canOccupyFrom(g,id){return g.armies[id]>1 || [...reachable(g,id)].some(t=>g.armies[t]>1);}
 export function canAttackFrom(g, id) {
-  return g.owner[id] === g.current && g.armies[id] >= 2 && T[id].adj.some(n => g.owner[n] !== g.current && !truce(g,g.current,g.owner[n]));
+  return g.owner[id] === g.current && offensiveStrength(g,id) >= 2 && canOccupyFrom(g,id) && T[id].adj.some(n => g.owner[n] !== g.current && !truce(g,g.current,g.owner[n]));
 }
 
 export function canAttack(g, from, to) {
-  return g.phase === 'attack' && !g.occupy && g.owner[from] === g.current && g.armies[from] >= 2
+  return g.phase === 'attack' && !g.occupy && g.owner[from] === g.current && offensiveStrength(g,from) >= 2 && canOccupyFrom(g,from)
     && T[from].adj.includes(to) && g.owner[to] !== g.current && !truce(g,g.current,g.owner[to]);
 }
 
@@ -224,6 +224,7 @@ export function attack(g, from, to, dice = 3) {
     g.conquered = true;
     res.conquered = true;
     // Must move in at least as many armies as dice rolled; the dice are "standing" on it.
+    if(g.armies[from]===1){const donor=[...reachable(g,from)].find(t=>t!==to&&g.armies[t]>1); if(donor){g.armies[donor]--;g.armies[from]++;}}
     g.occupy = { from, to, min: Math.min(a, g.armies[from] - 1) };
     say(g, `${cur(g).name} took ${T[to].name}`, 'capture');
     if (owned(g, loser).length === 0) eliminate(g, loser);
@@ -234,7 +235,7 @@ export function attack(g, from, to, dice = 3) {
 // Attack repeatedly until conquered or the attacker can't continue.
 export function blitz(g, from, to, stopAt = 1) {
   const rolls = [];
-  while (canAttack(g, from, to) && g.armies[from] > stopAt) {
+  while (canAttack(g, from, to) && offensiveStrength(g,from) > stopAt) {
     const r = attack(g, from, to, 3);
     rolls.push(r);
     if (r.conquered) break;
@@ -298,7 +299,7 @@ export function fortify(g, from, to, n) {
   g.armies[from] -= n;
   g.armies[to] += n;
   say(g, `${cur(g).name} moved ${n} from ${T[from].name} to ${T[to].name}`);
-  if(g.extraMove) g.extraMove=false; else endTurn(g);
+  if(!g.extraMove) endTurn(g);
   return true;
 }
 
@@ -306,6 +307,7 @@ export function endTurn(g) {
   if (g.phase === 'gameover' || g.occupy) return false;
   if (!['attack', 'fortify'].includes(g.phase)) return false;
   const p = cur(g);
+  if(g.conquered){const card=awardCard(g,g.rand()<0.5?'recruitment':'mobilization');say(g,p.name+' earned a '+card.type+' card','card');}
   g.temporary = {};
   let next = g.current;
   do { next = (next + 1) % g.players.length; } while (!g.players[next].alive);

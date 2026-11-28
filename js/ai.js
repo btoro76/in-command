@@ -1,7 +1,7 @@
 // Computer opponents. nextAction() returns one step at a time so the UI can animate it;
 // playAITurn() runs a whole turn instantly (used by tests and the fast-forward).
-import { CONTINENTS } from './map-data.js?v=6';
-import * as E from './engine.js?v=6';
+import { CONTINENTS } from './map-data.js?v=7';
+import * as E from './engine.js?v=7';
 
 const enemyAdj = (g, id) => E.T[id].adj.filter(n => g.owner[n] !== g.owner[id]);
 const enemyPressure = (g, id) => enemyAdj(g, id).reduce((s, n) => s + g.armies[n], 0);
@@ -50,7 +50,7 @@ function bestAttack(g, pid) {
   const enemyHeld = new Set(CONTINENTS.filter(c => c.territories.every(id => g.owner[id] === g.owner[c.territories[0]] && g.owner[id] !== pid)).map(c => c.id));
   let best = null, bestScore = 0;
   for (const from of E.owned(g, pid)) {
-    if (g.armies[from] < 3) continue;
+    if (E.offensiveStrength(g,from) < 3) continue;
     for (const to of E.T[from].adj) {
       if (!E.canAttack(g,from,to)) continue;
       const a = E.offensiveStrength(g,from), d = g.armies[to];
@@ -93,14 +93,14 @@ export function nextAction(g) {
     case 'setup':
       return g.reserve[pid] > 0 ? { type: 'setupAll' } : { type: 'endSetupPass' };
     case 'reinforce': {
-      if(!p.human && !g.bought && p.cash>=20) return {type:'buyCard'};
-      if(!p.human && !g.played && p.cash>=10){
+      if(!p.human && !g.bought && p.cash>=10) return {type:'buyCard'};
+      if(!p.human && !g.played){
         const own=placementScores(g,pid).map(x=>x.id), target=g.players.filter(x=>x.alive&&x.id!==pid).sort((a,b)=>b.cards.length-a.cards.length)[0];
         for(const c of p.cards){
           let opts=null;
-          if(c.type==='recruitment'&&own.length)opts={territory:own[0],n:Math.min(5,Math.floor(p.cash/10))};
+          if(c.type==='recruitment'&&own.length&&p.cash>=10)opts={territory:own[0],n:Math.min(5,Math.floor(p.cash/10))};
           if(c.type==='fortifications'){const t=own.find(id=>!g.fortified[id]);if(t)opts={territory:t};}
-          if(c.type==='offensive-surge'){const t=own.find(id=>g.armies[id]>=2);if(t)opts={territory:t};}
+          if(c.type==='offensive-surge'){const t=own.find(id=>E.canOccupyFrom(g,id));if(t)opts={territory:t};}
           if(c.type==='espionage'&&target?.cards.length)opts={target:target.id};
           if(c.type==='diplomacy'&&target&&!E.truce(g,pid,target.id))opts={target:target.id};
           if(c.type==='mobilization')opts={};
