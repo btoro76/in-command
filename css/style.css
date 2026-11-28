@@ -368,3 +368,5 @@ legend { color: var(--muted); font-size: 12px; font-weight: 600; padding: 0; mar
 
 /* Compact mode selector on title screen; do not change gameplay map. */
 #game-mode button{min-height:36px}#mode-hint{color:var(--muted);font-size:12px;line-height:1.2}#setup .intro-copy{padding-top:clamp(120px,28dvh,300px);margin:auto 0 2vh}#setup .intro-actions{gap:8px}
+
+#hand{grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}.rare-card-art{aspect-ratio:2/3;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px;background:linear-gradient(145deg,#263847,#14212b);border:1px solid #bca16b;border-radius:5px;color:#e9dfc8;text-align:center;font-size:10px;padding:3px}.rare-card-art b{color:#c6aa62;font-size:9px}.rare-card-art.large{height:min(32dvh,240px);width:auto;justify-self:center;font-size:20px;padding:16px}.preview-card img{aspect-ratio:2/3;object-fit:cover}

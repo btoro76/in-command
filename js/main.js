@@ -1,12 +1,12 @@
-import { CONTINENTS, TERRITORIES, SEA_ROUTES } from './map-data.js?v=9';
-import * as E from './engine.js?v=9';
-import * as AI from './ai.js?v=9';
+import { CONTINENTS, TERRITORIES, SEA_ROUTES } from './map-data.js?v=10';
+import * as E from './engine.js?v=10';
+import * as AI from './ai.js?v=10';
 
 const COLORS = [
   { name: 'Blue', hex: '#688cb1' }, { name: 'Red', hex: '#b96d68' }, { name: 'Green', hex: '#759b7d' },
   { name: 'Yellow', hex: '#c6a552' }, { name: 'Purple', hex: '#a855f7' }, { name: 'Orange', hex: '#f97316' },
 ];
-const LEADERS = ['Elizabeth I', 'Washington', 'Genghis Khan', 'Catherine', 'Isabella', 'Bismarck', 'Cleopatra'];
+const LEADERS = ['Xerxes', 'Washington', 'Genghis Khan', 'Catherine', 'Isabella', 'Bismarck', 'Cleopatra'];
 const CARD_GLYPH = { infantry: '⚔', cavalry: '♞', artillery: '✸', wild: '★' };
 const CONT_COLOR = { north_america: '#d9a441', south_america: '#d0654a', europe: '#5b8fd0', africa: '#c98a3a', asia: '#4fa36b', australia: '#a06cc0' };
 const SAVE_KEY = 'in-command-save-v1';
@@ -554,18 +554,18 @@ function humanRoll(blitz) {
 
 let picked=null;
 let cardTarget=null;
-function eligibleCardTerritory(c,id){return g.owner[id]===HUMAN && (c.type!=='fortifications'||!g.fortified[id]);}
+function eligibleCardTerritory(c,id){return g.owner[id]===HUMAN && (c.type!=='fortifications'||(!human().fortUsed&&!g.fortified[id]));}
 function cancelCardTarget(){cardTarget=null;render();}
-const names=['Recruitment','Intelligence','Fortifications','Offensive Surge','Diplomacy','Mobilization','Treaty','Espionage'];
-const descriptions=['Buy up to five permanent divisions for $10 each.','Steal one random card from a random opponent, or automatically block theft.','Permanently double one territory’s defending strength. Cannot move or stack.','Add five temporary offensive divisions to one territory for this turn.','Mutual nonaggression with one opponent until your next turn.','Unlimited troop movements during Fortify.','Exchange one card with a consenting opponent.','Reveal and take an opponent’s entire hand.'];
-const artIndex=[1,0,6,7,2,4,5,3];
+const names=["Recruitment","Intelligence","Fortifications","Offensive Surge","Mobilization","Espionage","Grand Offensive","Imperial Treasury","Continental Army","Relentless Advance"];
+const descriptions=["Buy up to five permanent divisions for $10 each.","Steal one random card from a random opponent, or automatically block theft.","Once per game: permanently add up to four defensive divisions, at most doubling strength.","Add four temporary offensive divisions this turn.","Unlimited troop movements during Fortify.","Reveal an opponent’s entire hand and choose one card to steal.","Add eight temporary offensive divisions this turn.","Add $50 to your war chest.","Receive five permanent divisions for free.","Earn $10 per captured territory this turn."];
+const artIndex=[1,0,6,7,4,3,null,null,null,null];
 function openCards(){cardTarget=null;picked=null;renderCards();$('#cards-modal').hidden=false;}
 function renderCards(){
-  const hand=human().cards;
+  const hand=E.playableCards(g,human());
   $('#cards-sub').textContent='War chest $'+human().cash+(g.played?' · Card used this turn':' · One card per turn');
   $('#hand').innerHTML=E.CARD_TYPES.map((type,i)=>{
-    const n=hand.filter(c=>c.type===type).length;
-    return `<button class="preview-card" data-type="${type}" ${n?'':'disabled'}><img src="assets/preview-${artIndex[i]}.webp" alt="${names[i]}"><span>${n}</span></button>`;
+    const n=hand.filter(c=>c.type===type&&!c.signature).length+(hand.some(c=>c.type===type&&c.signature)?human().signatureUses:0);
+    return `<button class="preview-card" data-type="${type}" ${n?'':'disabled'}>${artIndex[i]===null?`<div class="rare-card-art"><b>RARE</b><strong>${names[i]}</strong></div>`:`<img src="assets/preview-${artIndex[i]}.webp" alt="${names[i]}">`}<span>${n}</span></button>`;
   }).join('');
   const c=hand.find(x=>x.id===picked), detail=$('#card-detail');detail.hidden=!c;
   $('#hand').hidden=!!c;
@@ -573,42 +573,45 @@ function renderCards(){
     const i=E.CARD_TYPES.indexOf(c.type), opponents=g.players.filter(p=>p.alive&&p.id!==HUMAN);
     const territory=['recruitment','fortifications','offensive-surge'].includes(c.type);
     const opponent=['espionage','diplomacy','treaty'].includes(c.type);
-    detail.innerHTML=`<img class="detail-art" src="assets/${c.type==='mobilization'?'preview':'detail'}-${artIndex[i]}.webp" alt="${names[i]}"><p>${descriptions[i]}</p>
+    detail.innerHTML=`${artIndex[i]===null?`<div class="rare-card-art large"><b>RARE</b><strong>${names[i]}</strong></div>`:`<img class="detail-art" src="assets/preview-${artIndex[i]}.webp" alt="${names[i]}">`}<p>${descriptions[i]}</p>${c.signature?`<p>Signature ability: ${human().signatureUses} uses remaining</p>`:""}
     ${c.type==='recruitment'?`<label>Divisions <select id="card-n">${[1,2,3,4,5].filter(n=>n*10<=human().cash).map(n=>`<option>${n}</option>`).join('')}</select></label>`:''}
-    ${c.type==='treaty'?`<label>Offer <select id="card-offer">${hand.filter(x=>x.id!==c.id).map(x=>`<option value="${x.id}">${names[E.CARD_TYPES.indexOf(x.type)]}</option>`).join('')}</select></label>`:''}
     <button class="btn ghost" id="card-back">Back to cards</button>`;
     $('#card-back').onclick=()=>{picked=null;renderCards()};
   }
   $('#cards-trade').disabled=!c;
   $('#cards-trade').textContent=c?.type==='recruitment'?'Recruit · $10 each':'Play card';
 }
-$('#hand').onclick=e=>{const type=e.target.closest('[data-type]')?.dataset.type;if(type){picked=human().cards.find(c=>c.type===type)?.id;renderCards()}};
+$('#hand').onclick=e=>{const type=e.target.closest('[data-type]')?.dataset.type;if(type){picked=E.playableCards(g,human()).find(c=>c.type===type)?.id;renderCards()}};
 function finishCard(c,opts){
  const before=new Set(human().cards.map(x=>x.id));
  if(!E.playCard(g,c.id,opts)){toast('Card cannot be played with this target');return false;}
  cardTarget=null;picked=null;ui=freshUI();save();render();renderCards();
  const acquired=human().cards.filter(x=>!before.has(x.id));
- if(['intelligence','espionage','treaty'].includes(c.type)){ $('#cards-modal').hidden=false;$('#cards-sub').textContent=acquired.length?'Received: '+acquired.map(x=>names[E.CARD_TYPES.indexOf(x.type)]).join(', '):'No cards received.';}else $('#cards-modal').hidden=true;
+ if(['intelligence','espionage'].includes(c.type)){ $('#cards-modal').hidden=false;$('#cards-sub').textContent=acquired.length?'Received: '+acquired.map(x=>names[E.CARD_TYPES.indexOf(x.type)]).join(', '):'No cards received.';}else $('#cards-modal').hidden=true;
  return true;
 }
 $('#cards-trade').onclick=()=>{
- const c=human().cards.find(x=>x.id===picked);if(!c)return;
+ const c=E.playableCards(g,human()).find(x=>x.id===picked);if(!c)return;
  if(!myTurn()||!E.canUseCards(g)||g.played){$('#cards-sub').textContent='You may play one card during your turn, after completing any occupation.';return;}
  const opts={n:Number($('#card-n')?.value),offer:$('#card-offer')?.value};
  if(c.type==='recruitment'&&(!opts.n||human().cash<10)){$('#cards-sub').textContent='Recruitment requires $10 per division.';return;}
- if(c.type==='offensive-surge'&&g.phase==='fortify'){$('#cards-sub').textContent='Offensive Surge must be used before attacks end.';return;}
- if(c.type==='treaty'&&!opts.offer){$('#cards-sub').textContent='You need another card to offer.';return;}
- const kind=['recruitment','fortifications','offensive-surge'].includes(c.type)?'territory':['espionage','diplomacy','treaty'].includes(c.type)?'opponent':null;
+ if(['offensive-surge','grand-offensive'].includes(c.type)&&g.phase==='fortify'){$('#cards-sub').textContent='Offensive Surge must be used before attacks end.';return;}
+ if(c.type==='fortifications'&&human().fortUsed){$('#cards-sub').textContent='Fortifications may only be used once per game.';return;}
+ const kind=['recruitment','fortifications','offensive-surge','grand-offensive','continental-army'].includes(c.type)?'territory':c.type==='espionage'?'opponent':null;
  if(kind){cardTarget={card:c,opts,kind};ui=freshUI();$('#cards-modal').hidden=true;render();}else finishCard(c,opts);
 };
 $('#players').addEventListener('click',ev=>{
  const row=ev.target.closest('[data-pid]');if(!row||cardTarget?.kind!=='opponent'||!myTurn())return;
  const target=Number(row.dataset.pid);if(target===HUMAN||!g.players[target].alive)return;
  const {card,opts}=cardTarget;
- if(card.type==='treaty'){
-  if(!g.players[target].cards.length||!AI.acceptTreaty(g,target,opts.offer)){cardTarget=null;render();$('#cards-modal').hidden=false;$('#cards-sub').textContent=g.players[target].name+' declined your offer. Treaty retained.';return;}
-  opts.accepted=true;
- }
+ const hand=g.players[target].cards;
+ if(!hand.length){toast('Opponent has no cards');return;}
+ cardTarget=null;render();$('#cards-modal').hidden=false;$('#hand').hidden=true;
+ $('#card-detail').hidden=false;$('#cards-sub').textContent='Choose one card from '+g.players[target].name;
+ $('#card-detail').innerHTML=hand.map((x,i)=>'<button class="btn ghost" data-steal="'+i+'">'+names[E.CARD_TYPES.indexOf(x.type)]+'</button>').join('')+'<button class="btn ghost" id="esp-cancel">Cancel</button>';
+ $('#cards-trade').disabled=true;
+ $('#card-detail').querySelectorAll('[data-steal]').forEach(b=>b.onclick=()=>finishCard(card,{...opts,target,steal:hand[Number(b.dataset.steal)].id}));
+ $('#esp-cancel').onclick=()=>{picked=null;renderCards();};return;
  finishCard(card,{...opts,target});
 });
 $('#cards-close').onclick=()=>{$('#cards-modal').hidden=true};
@@ -721,7 +724,7 @@ function segOn(sel, v) { document.querySelectorAll(sel + ' button').forEach(b =>
 
 $('#setup-form').onsubmit = e => {
   e.preventDefault();
-  const players = ['Napoleon','Elizabeth I','Washington','Genghis Khan'].map((name,i)=>({name,color:COLORS[i].hex,human:i===0}));
+  const players = ['Napoleon','Xerxes','Washington','Genghis Khan'].map((name,i)=>({name,color:COLORS[i].hex,human:i===0}));
   g = E.newGame({ players, mode: gameMode });
   start();
 };

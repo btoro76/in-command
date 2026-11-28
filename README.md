@@ -17,7 +17,7 @@ It's hosted on GitHub Pages from the `master` branch. The game autosaves in the 
 ## Game modes
 
 - **Classic:** randomly distributed starting territories.
-- **Empires:** four fixed connected regional empires, 10–11 territories each. Napoleon starts in Europe, Elizabeth I in Africa and the Middle East, Washington in the Americas, and Genghis Khan in Asia and Australia. Some border territories are reassigned for balance. Each player starts with 30 divisions and $100; normal placement and continent bonuses apply.
+- **Empires:** four fixed connected regional empires, 10–11 territories each. Napoleon starts in Europe, Xerxes in Africa and the Middle East, Washington in the Americas, and Genghis Khan in Asia and Australia. Some border territories are reassigned for balance. Each player starts with 30 divisions and $100; normal placement and continent bonuses apply.
 
 ## Rules
 
@@ -41,3 +41,7 @@ npm test
 ```
 
 Originally forked from [rzencoder/risk](https://github.com/rzencoder/risk). 
+
+## Card categories
+
+Common (24% each): Intelligence, Mobilization. Uncommon (12% each): Fortifications, Offensive Surge, Espionage. Rare (4% each): Grand Offensive, Imperial Treasury, Continental Army, Relentless Advance. Recruitment is earned only. Empires commanders have four uses of their signature rare ability, subject to one activation per turn. Fortifications are limited to one placement per player per game and four extra defensive divisions. Offensive Surge adds four temporary divisions. Espionage reveals a hand and steals one chosen card. Diplomacy and Treaty are removed.

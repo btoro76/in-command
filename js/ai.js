@@ -1,7 +1,7 @@
 // Computer opponents. nextAction() returns one step at a time so the UI can animate it;
 // playAITurn() runs a whole turn instantly (used by tests and the fast-forward).
-import { CONTINENTS } from './map-data.js?v=9';
-import * as E from './engine.js?v=9';
+import { CONTINENTS } from './map-data.js?v=10';
+import * as E from './engine.js?v=10';
 
 const enemyAdj = (g, id) => E.T[id].adj.filter(n => g.owner[n] !== g.owner[id]);
 const enemyPressure = (g, id) => enemyAdj(g, id).reduce((s, n) => s + g.armies[n], 0);
@@ -96,16 +96,16 @@ export function nextAction(g) {
       if(!p.human && !g.bought && p.cash>=10) return {type:'buyCard'};
       if(!p.human && !g.played){
         const own=placementScores(g,pid).map(x=>x.id), target=g.players.filter(x=>x.alive&&x.id!==pid).sort((a,b)=>b.cards.length-a.cards.length)[0];
-        for(const c of p.cards){
+        for(const c of E.playableCards(g,p)){
           let opts=null;
           if(c.type==='recruitment'&&own.length&&p.cash>=10)opts={territory:own[0],n:Math.min(5,Math.floor(p.cash/10))};
-          if(c.type==='fortifications'){const t=own.find(id=>!g.fortified[id]);if(t)opts={territory:t};}
-          if(c.type==='offensive-surge'){const t=own.find(id=>E.canOccupyFrom(g,id));if(t)opts={territory:t};}
-          if(c.type==='espionage'&&target?.cards.length)opts={target:target.id};
-          if(c.type==='diplomacy'&&target&&!E.truce(g,pid,target.id))opts={target:target.id};
+          if(c.type==='fortifications'&&!p.fortUsed){const t=own.find(id=>!g.fortified[id]);if(t)opts={territory:t};}
+          if(['offensive-surge','grand-offensive'].includes(c.type)){const t=own.find(id=>E.canOccupyFrom(g,id));if(t)opts={territory:t};}
+          if(c.type==='espionage'&&target?.cards.length)opts={target:target.id,steal:target.cards[Math.floor(g.rand()*target.cards.length)].id};
           if(c.type==='mobilization')opts={};
+          if(c.type==='imperial-treasury'||c.type==='relentless-advance')opts={};
+          if(c.type==='continental-army'&&own.length)opts={territory:own[0]};
           if(c.type==='intelligence'&&target?.cards.length&&p.cards.filter(x=>x.type==='intelligence').length>1)opts={};
-          if(c.type==='treaty'&&target&&!target.human&&target.cards.length){const offer=p.cards.find(x=>x.id!==c.id);if(offer&&acceptTreaty(g,target.id,offer.id))opts={target:target.id,offer:offer.id,accepted:true};}
           if(opts)return {type:'playCard',id:c.id,opts};
         }
       }
@@ -156,9 +156,3 @@ export function playAITurn(g, maxSteps = 2000) {
 }
 
 
-// Computer accepts an exchange only when it is offered a card it values.
-export function acceptTreaty(g,pid,offerId){
- const other=g.players[pid], offered=E.cur(g).cards.find(c=>c.id===offerId);
- if(!other||other.human||!other.alive||!offered||!other.cards.length)return false;
- return !other.cards.some(c=>c.type===offered.type)||g.rand()<.5;
-}

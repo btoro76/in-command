@@ -1,11 +1,13 @@
 // In Command rules. Pure state + functions, no DOM, so it can be tested in Node.
-import { CONTINENTS, TERRITORIES } from './map-data.js?v=9';
+import { CONTINENTS, TERRITORIES } from './map-data.js?v=10';
 
 export const T = Object.fromEntries(TERRITORIES.map(t => [t.id, t]));
 export const IDS = TERRITORIES.map(t => t.id);
 export const START_ARMIES = { 2: 40, 3: 35, 4: 30, 5: 25, 6: 20 };
-export const CARD_TYPES = ['recruitment','intelligence','fortifications','offensive-surge','diplomacy','mobilization','treaty','espionage'];
-export const CARD_WEIGHTS = [0,20,15,15,15,15,10,10];
+export const CARD_TYPES = ["recruitment","intelligence","fortifications","offensive-surge","mobilization","espionage","grand-offensive","imperial-treasury","continental-army","relentless-advance"];
+export const CARD_WEIGHTS = [0,24,12,12,24,12,4,4,4,4];
+export const SIGNATURES=['grand-offensive','imperial-treasury','continental-army','relentless-advance'];
+export const playableCards=(g,p)=>[...p.cards,...(g.mode==='empires'&&p.signatureUses>0?[{id:'signature-'+p.id,type:SIGNATURES[p.id],signature:true}]:[])];
 
 export function rng(seed = Date.now()) {
   let s = seed >>> 0 || 1;
@@ -30,7 +32,7 @@ export function newGame({ players, seed = Date.now(), mode = 'classic' }) {
   const rand = rng(seed);
   const g = {
     seed, rand: null, mode: mode === 'empires' ? 'empires' : 'classic',
-    players: players.map((p, i) => ({ id: i, name: p.name, color: p.color, human: !!p.human, cards: [], alive: true, cash: 100 })),
+    players: players.map((p, i) => ({ id: i, name: p.name, color: p.color, human: !!p.human, cards: [], alive: true, cash: 100, fortUsed:false, signatureUses:mode==='empires'?4:0 })),
     owner: {}, armies: {},
     current: 0, phase: 'setup', turn: 0,
     reserve: {},               // armies left to place, per player (setup), or for current player
@@ -110,8 +112,8 @@ function beginGame(g) {
 export function startTurn(g) {
   const p = cur(g);
   g.phase = 'reinforce';
-  g.bought = false; g.played = false; g.extraMove = false; g.temporary = {};
-  g.truces = g.truces.filter(t => t.initiator !== p.id);
+  g.bought = false; g.played = false; g.doubleCash=false; g.extraMove = false; g.temporary = {};
+  g.truces = []; g.damage={};
   g.conquered = false;
   g.occupy = null;
   g.lastRoll = null;
@@ -155,7 +157,7 @@ export function buyCard(g) {
 export const canUseCards = g => ['reinforce','attack','fortify'].includes(g.phase) && !g.occupy;
 export const truce = (g,a,b) => g.truces.some(t => (t.initiator===a && t.other===b)||(t.initiator===b && t.other===a));
 export function playCard(g,id,opts={}) {
-  const p=cur(g), c=p.cards.find(x=>x.id===id);
+  const p=cur(g), c=playableCards(g,p).find(x=>x.id===id);
   if (!c || !canUseCards(g) || g.played) return false;
   const n=Number(opts.n), cost=c.type==='recruitment'?10*n:0;
   if (!Number.isInteger(cost)||cost<0||p.cash<cost) return false;
@@ -163,34 +165,35 @@ export function playCard(g,id,opts={}) {
   const validTarget=target && target.alive && target.id!==p.id;
   const own= territory && g.owner[territory]===p.id;
   if(c.type==='recruitment' && (!Number.isInteger(n)||n<1||n>5||!own)) return false;
-  if(c.type==='fortifications' && (!own||g.fortified[territory])) return false;
-  if(c.type==='offensive-surge' && (!own||g.phase==='fortify')) return false;
-  if(['diplomacy','espionage','treaty'].includes(c.type)&&!validTarget) return false;
-  if(c.type==='diplomacy' && truce(g,p.id,target.id)) return false;
-  if(c.type==='treaty' && (!opts.accepted || !target.cards.length || p.cards.length<2 || !p.cards.some(x=>x.id===opts.offer && x.id!==id))) return false;
+  if(c.type==='fortifications' && (!own||g.fortified[territory]||p.fortUsed)) return false;
+  if(['offensive-surge','grand-offensive'].includes(c.type) && (!own||g.phase==='fortify')) return false;
+  if(c.type==='continental-army'&&!own)return false;
+  if(c.type==='espionage'&&(!validTarget||!target.cards.some(x=>x.id===opts.steal)))return false;
   const opponents=g.players.filter(x=>x.alive&&x.id!==p.id);
-  p.cash-=cost; p.cards=p.cards.filter(x=>x.id!==id);g.played=true;
-  const steal=(victim,all)=>{
+  p.cash-=cost; if(c.signature)p.signatureUses--;else p.cards=p.cards.filter(x=>x.id!==id);g.played=true;
+  const steal=(victim,chosen)=>{
     const intel=victim.cards.find(x=>x.type==='intelligence');
     if(intel){victim.cards=victim.cards.filter(x=>x.id!==intel.id);say(g,victim.name+' blocked card theft','card');return;}
     if(!victim.cards.length)return;
-    const taken=all?[...victim.cards]:[victim.cards[Math.floor(g.rand()*victim.cards.length)]];
+    const taken=[chosen?victim.cards.find(x=>x.id===chosen):victim.cards[Math.floor(g.rand()*victim.cards.length)]];
     victim.cards=victim.cards.filter(x=>!taken.includes(x));p.cards.push(...taken);
   };
   switch(c.type){
     case 'intelligence': steal(opponents[Math.floor(g.rand()*opponents.length)],false);break;
-    case 'espionage': steal(target,true);break;
+    case 'espionage': steal(target,opts.steal);break;
     case 'recruitment':g.armies[territory]+=n;break;
-    case 'fortifications':g.fortified[territory]=true;g.damage[territory]=0;break;
-    case 'offensive-surge':g.temporary[territory]=(g.temporary[territory]||0)+5;break;
-    case 'diplomacy':g.truces.push({initiator:p.id,other:target.id});break;
+    case 'fortifications':g.fortified[territory]=true;p.fortUsed=true;g.damage[territory]=0;break;
+    case 'offensive-surge':g.temporary[territory]=(g.temporary[territory]||0)+4;break;
+    case 'grand-offensive':g.temporary[territory]=(g.temporary[territory]||0)+8;break;
+    case 'imperial-treasury':p.cash+=50;break;
+    case 'continental-army':g.armies[territory]+=5;break;
+    case 'relentless-advance':g.doubleCash=true;break;
     case 'mobilization':g.extraMove=true;break;
-    case 'treaty':{const offer=p.cards.find(x=>x.id===opts.offer), received=target.cards[Math.floor(g.rand()*target.cards.length)];p.cards=p.cards.filter(x=>x!==offer);target.cards=target.cards.filter(x=>x!==received);p.cards.push(received);target.cards.push(offer);break;}
   }
   say(g,p.name+' played '+c.type,'card');return true;
 }
 export const offensiveStrength=(g,id)=>g.armies[id]+(g.temporary[id]||0);
-export const defenseStrength=(g,id)=>g.fortified[id]?g.armies[id]*2-(g.damage[id]||0):g.armies[id];
+export const defenseStrength=(g,id)=>g.fortified[id]?g.armies[id]+Math.max(0,Math.min(4,g.armies[id])-(g.damage[id]||0)):g.armies[id];
 
 // ---------- Attack ----------
 
@@ -220,13 +223,13 @@ export function attack(g, from, to, dice = 3) {
   const absorbed=Math.min(attLoss,g.temporary[from]||0);
   g.temporary[from]=(g.temporary[from]||0)-absorbed;
   g.armies[from] -= attLoss-absorbed;
-  if(g.fortified[to]){const damage=(g.damage[to]||0)+defLoss;g.armies[to]-=Math.floor(damage/2);g.damage[to]=damage%2;}else g.armies[to]-=defLoss;
+  if(g.fortified[to]){const shield=Math.max(0,Math.min(4,g.armies[to])-(g.damage[to]||0));const absorbed=Math.min(shield,defLoss);g.damage[to]=(g.damage[to]||0)+absorbed;g.armies[to]-=defLoss-absorbed;}else g.armies[to]-=defLoss;
   const res = { from, to, att, def, attLoss, defLoss, conquered: false };
   g.lastRoll = res;
   if (g.armies[to] === 0) {
     const loser = g.owner[to];
     g.owner[to] = g.current;
-    cur(g).cash += 5; delete g.fortified[to]; delete g.damage[to];
+    cur(g).cash += g.doubleCash?10:5; delete g.fortified[to]; delete g.damage[to];
     g.conquered = true;
     res.conquered = true;
     // Must move in at least as many armies as dice rolled; the dice are "standing" on it.
@@ -332,7 +335,7 @@ export function serialize(g) {
 export function deserialize(json) {
   const g = JSON.parse(json);
   if(g.players.length!==4 || !g.fortified) throw new Error('Old save incompatible');
-  g.rand = rng(Date.now());
+  g.truces=[]; for(const p of g.players){if(p.name==='Elizabeth I')p.name='Xerxes';p.cards=p.cards.filter(c=>CARD_TYPES.includes(c.type));p.fortUsed??=Object.keys(g.fortified).some(id=>g.owner[id]===p.id);p.signatureUses??=g.mode==='empires'?4:0;} g.rand = rng(Date.now());
   return g;
 }
 
