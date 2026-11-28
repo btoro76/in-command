@@ -1,0 +1,5 @@
+const CACHE='in-command-v1';
+const FILES=["./", "index.html", "css/style.css?v=6", "js/main.js?v=6", "js/engine.js?v=6", "js/ai.js?v=6", "js/map-data.js?v=5", "js/map-data.js?v=6", "manifest.json", "assets/detail-6.webp", "assets/detail-2.webp", "assets/detail-1.webp", "assets/detail-7.webp", "assets/detail-4.webp", "assets/preview-0.webp", "assets/preview-6.webp", "assets/icon-192.png", "assets/detail-0.webp", "assets/detail-3.webp", "assets/preview-7.webp", "assets/preview-3.webp", "assets/intro.webp", "assets/preview-5.webp", "assets/preview-2.webp", "assets/preview-1.webp", "assets/icon-512.png", "assets/preview-4.webp", "assets/detail-5.webp"];
+self.addEventListener('install',e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(FILES)).then(()=>self.skipWaiting())));
+self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==CACHE&&k.startsWith('in-command-')).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));
+self.addEventListener('fetch',e=>{if(e.request.method!=='GET'||new URL(e.request.url).origin!==location.origin)return;e.respondWith(fetch(e.request).catch(()=>caches.match(e.request)));});

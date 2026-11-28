@@ -1,9 +1,9 @@
 {
-  "name": "risk",
+  "name": "in-command",
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node --test test/*.test.mjs",
+    "test": "node --test test/*.test.mjs && node tests/cards.mjs",
     "start": "npx --yes serve ."
   }
 }

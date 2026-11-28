@@ -1,8 +1,8 @@
-# Risk
+# In Command
 
 **▶ Play: https://btoro76.github.io/risk/**
 
-The classic game of global domination, in the browser. Plain HTML, CSS and JavaScript — no build step.
+Territory strategy with a war chest and strategic cards, in the browser. Plain HTML, CSS and JavaScript — no build step.
 
 ## Play
 
@@ -14,15 +14,12 @@ python3 -m http.server   # then open http://localhost:8000
 
 It's hosted on GitHub Pages from the `master` branch. The game autosaves in the browser, so you can close the tab and continue later.
 
-## Rules (classic)
+## Rules
 
-- **Setup:** territories are dealt at random; starting armies are 35 / 30 / 25 / 20 for 3 / 4 / 5 / 6 players (40 each in a two-player game).
-- **Reinforce:** one army per three territories (minimum 3), plus continent bonuses — Asia 7, North America 5, Europe 5, Africa 3, South America 2, Australia 2.
-- **Cards:** take at least one territory in a turn to earn a card. Trade three of a kind, one of each, or any pair plus a wild for 4, 6, 8, 10, 12, 15, then +5 per set. +2 armies on a pictured territory you own. Five or more cards forces a trade. Eliminate a player and you take their cards.
-- **Attack:** up to 3 attacking dice (one fewer than your armies) against up to 2 defending dice; highest pairs compared, defender wins ties. After a capture you must move in at least as many armies as dice rolled. *Blitz* rolls until the territory falls or you're down to one army.
-- **Fortify:** one move per turn between territories connected through your own, leaving at least one behind.
+Four fixed commanders. Each starts with $100. Capturing a territory earns $5.
+Buy one random card per turn for $10; activate one card per turn for $10, except recruitment at $10 per division. Intelligence automatically blocks card theft at no cost. No escalating exchanges or passive income.
 
-Play against 1–5 computer opponents. Pan and pinch-zoom the map on a phone; scroll-zoom and drag on desktop.
+The original board and connections are unchanged. Reinforce, attack and fortify phases remain. Install from the browser for immersive fullscreen and offline play.
 
 ## Code
 
@@ -30,7 +27,7 @@ Play against 1–5 computer opponents. Pan and pinch-zoom the map on a phone; sc
 | --- | --- |
 | `js/map-data.js` | 42 territories, adjacency, continents and sea routes (geometry from the Wikimedia Commons [Risk board SVG](https://commons.wikimedia.org/wiki/File:Risk_board.svg), CC BY-SA) |
 | `js/engine.js` | The rules, as pure state and functions — no DOM |
-| `js/ai.js` | Computer players: continent-focused reinforcement, odds-based attacks, card trading, fortifying borders |
+| `js/ai.js` | Computer players: continent-focused reinforcement, territory selection, strategic cards, fortifying borders |
 | `js/main.js` | Board rendering, pan/zoom, input, panels, save/load |
 | `test/engine.test.mjs` | Rules tests plus full computer-only games |
 

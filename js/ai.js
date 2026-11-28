@@ -1,7 +1,7 @@
 // Computer opponents. nextAction() returns one step at a time so the UI can animate it;
 // playAITurn() runs a whole turn instantly (used by tests and the fast-forward).
-import { CONTINENTS } from './map-data.js?v=5';
-import * as E from './engine.js?v=5';
+import { CONTINENTS } from './map-data.js?v=6';
+import * as E from './engine.js?v=6';
 
 const enemyAdj = (g, id) => E.T[id].adj.filter(n => g.owner[n] !== g.owner[id]);
 const enemyPressure = (g, id) => enemyAdj(g, id).reduce((s, n) => s + g.armies[n], 0);
@@ -52,8 +52,8 @@ function bestAttack(g, pid) {
   for (const from of E.owned(g, pid)) {
     if (g.armies[from] < 3) continue;
     for (const to of E.T[from].adj) {
-      if (g.owner[to] === pid) continue;
-      const a = g.armies[from], d = g.armies[to];
+      if (!E.canAttack(g,from,to)) continue;
+      const a = E.offensiveStrength(g,from), d = g.armies[to];
       const edge = a - 1 - d;
       if (edge < 2 && !(a >= 4 && a / d >= 2)) continue;
       let s = edge + a / d;
@@ -93,9 +93,22 @@ export function nextAction(g) {
     case 'setup':
       return g.reserve[pid] > 0 ? { type: 'setupAll' } : { type: 'endSetupPass' };
     case 'reinforce': {
-      const set = E.bestSet(g, pid);
-      // Trade when forced, or when a set is available (armies now beat armies later for an AI).
-      if (set && (E.mustTrade(g) || p.cards.length >= 3)) return { type: 'trade', cards: set.map(c => c.id) };
+      if(!p.human && !g.bought && p.cash>=20) return {type:'buyCard'};
+      if(!p.human && !g.played && p.cash>=10){
+        const own=placementScores(g,pid).map(x=>x.id), target=g.players.filter(x=>x.alive&&x.id!==pid).sort((a,b)=>b.cards.length-a.cards.length)[0];
+        for(const c of p.cards){
+          let opts=null;
+          if(c.type==='recruitment'&&own.length)opts={territory:own[0],n:Math.min(5,Math.floor(p.cash/10))};
+          if(c.type==='fortifications'){const t=own.find(id=>!g.fortified[id]);if(t)opts={territory:t};}
+          if(c.type==='offensive-surge'){const t=own.find(id=>g.armies[id]>=2);if(t)opts={territory:t};}
+          if(c.type==='espionage'&&target?.cards.length)opts={target:target.id};
+          if(c.type==='diplomacy'&&target&&!E.truce(g,pid,target.id))opts={target:target.id};
+          if(c.type==='mobilization')opts={};
+          if(c.type==='intelligence'&&target?.cards.length&&p.cards.filter(x=>x.type==='intelligence').length>1)opts={};
+          if(c.type==='treaty'&&target&&!target.human&&target.cards.length){const offer=p.cards.find(x=>x.id!==c.id);if(offer&&acceptTreaty(g,target.id,offer.id))opts={target:target.id,offer:offer.id,accepted:true};}
+          if(opts)return {type:'playCard',id:c.id,opts};
+        }
+      }
       if (g.reserve[pid] > 0) {
         const top = placementScores(g, pid);
         const id = top.length ? top[0].id : E.owned(g, pid)[0];
@@ -106,10 +119,6 @@ export function nextAction(g) {
     }
     case 'attack': {
       if (g.occupy) return { type: 'occupy', n: occupyAmount(g) };
-      if (p.cards.length >= 6) {
-        const set = E.bestSet(g, pid);
-        if (set) return { type: 'trade', cards: set.map(c => c.id) };
-      }
       const a = bestAttack(g, pid);
       return a ? { type: 'attack', ...a } : { type: 'endAttack' };
     }
@@ -123,7 +132,8 @@ export function apply(g, a) {
   switch (a.type) {
     case 'setupAll': placeSetupAI(g); return true;
     case 'endSetupPass': E.endSetupPass(g); return true;
-    case 'trade': return !!E.trade(g, a.cards);
+    case 'buyCard': return !!E.buyCard(g);
+    case 'playCard': return E.playCard(g,a.id,a.opts);
     case 'place': return E.reinforce(g, a.id, a.n);
     case 'endReinforce': return E.endReinforce(g);
     case 'attack': return !!E.attack(g, a.from, a.to, 3);
@@ -143,4 +153,12 @@ export function playAITurn(g, maxSteps = 2000) {
     if (!a || !apply(g, a)) throw new Error(`AI stuck: ${JSON.stringify(a)} in ${g.phase}`);
   }
   throw new Error('AI turn did not finish');
+}
+
+
+// Computer accepts an exchange only when it is offered a card it values.
+export function acceptTreaty(g,pid,offerId){
+ const other=g.players[pid], offered=E.cur(g).cards.find(c=>c.id===offerId);
+ if(!other||other.human||!other.alive||!offered||!other.cards.length)return false;
+ return !other.cards.some(c=>c.type===offered.type)||g.rand()<.5;
 }

@@ -16,16 +16,17 @@ test('map: 42 territories, symmetric adjacency, classic continent bonuses', () =
 });
 
 test('setup deals every territory and the classic starting armies', () => {
-  for (const n of [3, 4, 5, 6]) {
+  for (const n of [4]) {
     const g = mk(n);
     assert.equal(Object.keys(g.owner).length, 42);
     for (const p of g.players) assert.equal(E.owned(g, p.id).length + g.reserve[p.id], E.START_ARMIES[n]);
-    assert.equal(g.deck.length, 44);
+    assert.equal(g.players.length, 4);
+    assert.ok(g.players.every(p => p.cash === 100));
   }
 });
 
 test('income is max(3, territories/3) plus continent bonuses', () => {
-  const g = mk(3);
+  const g = mk(4);
   for (const id of E.IDS) g.owner[id] = 1;
   for (const id of CONTINENTS.find(c => c.id === 'australia').territories) g.owner[id] = 0;
   assert.equal(E.income(g, 0), 3 + 2);
@@ -35,31 +36,19 @@ test('income is max(3, territories/3) plus continent bonuses', () => {
   assert.equal(E.income(g, 0), 4 + 2); // 12 -> 4
 });
 
-test('trade values escalate 4,6,8,10,12,15,20,25', () => {
-  assert.deepEqual([0, 1, 2, 3, 4, 5, 6, 7].map(E.tradeValue), [4, 6, 8, 10, 12, 15, 20, 25]);
-});
-
-test('set rules', () => {
-  const c = t => ({ type: t });
-  assert.ok(E.isSet([c('infantry'), c('infantry'), c('infantry')]));
-  assert.ok(E.isSet([c('infantry'), c('cavalry'), c('artillery')]));
-  assert.ok(E.isSet([c('infantry'), c('infantry'), c('wild')]));
-  assert.ok(!E.isSet([c('infantry'), c('infantry'), c('cavalry')]));
-});
-
 function toAttack(g) {
   while (g.phase === 'setup') { placeSetupAI(g); E.endSetupPass(g); }
   return g;
 }
 
 test('dice: attacker max 3, defender max 2, ties to defender, losses add up', () => {
-  const g = toAttack(mk(3, 7));
+  const g = toAttack(mk(4, 7));
   const pid = g.current;
   const from = E.owned(g, pid).find(id => E.T[id].adj.some(n => g.owner[n] !== pid));
   const to = E.T[from].adj.find(n => g.owner[n] !== pid);
   g.reserve[pid] = 0; g.phase = 'attack';
   for (let i = 0; i < 300; i++) {
-    g.armies[from] = 10; g.armies[to] = 10; g.owner[to] = (pid + 1) % 3; g.occupy = null;
+    g.armies[from] = 10; g.armies[to] = 10; g.owner[to] = (pid + 1) % 4; g.occupy = null;
     const r = E.attack(g, from, to, 3);
     assert.equal(r.att.length, 3); assert.equal(r.def.length, 2);
     assert.equal(r.attLoss + r.defLoss, 2);
@@ -69,12 +58,12 @@ test('dice: attacker max 3, defender max 2, ties to defender, losses add up', ()
   g.armies[from] = 2; g.armies[to] = 1;
   const r = E.attack(g, from, to, 3);
   assert.equal(r.att.length, 1); assert.equal(r.def.length, 1);
-  g.armies[from] = 1; g.occupy = null; g.owner[to] = (pid + 1) % 3; g.armies[to] = 1;
+  g.armies[from] = 1; g.occupy = null; g.owner[to] = (pid + 1) % 4; g.armies[to] = 1;
   assert.equal(E.attack(g, from, to), null, 'cannot attack with one army');
 });
 
 test('conquest forces a move of at least the dice rolled and leaves one behind', () => {
-  const g = toAttack(mk(3, 9));
+  const g = toAttack(mk(4, 9));
   const pid = g.current;
   const from = E.owned(g, pid).find(id => E.T[id].adj.some(n => g.owner[n] !== pid));
   const to = E.T[from].adj.find(n => g.owner[n] !== pid);
@@ -89,9 +78,9 @@ test('conquest forces a move of at least the dice rolled and leaves one behind',
 });
 
 test('fortify only along a connected chain you own', () => {
-  const g = toAttack(mk(2, 3));
+  const g = toAttack(mk(4, 3));
   const pid = g.current;
-  for (const id of E.IDS) { g.owner[id] = 1 - pid; g.armies[id] = 1; }
+  for (const id of E.IDS) { g.owner[id] = (pid + 1) % 4; g.armies[id] = 1; }
   for (const id of ['alaska', 'alberta', 'ontario', 'kamchatka']) g.owner[id] = pid;
   g.armies.alaska = 8;
   g.phase = 'fortify';
@@ -102,44 +91,12 @@ test('fortify only along a connected chain you own', () => {
   assert.equal(g.armies.ontario, 8);
 });
 
-test('earning a card, trading gives armies and +2 on a pictured territory', () => {
-  const g = toAttack(mk(3, 11));
-  const p = E.cur(g);
-  g.phase = 'attack'; g.conquered = true; g.reserve[p.id] = 0;
-  const before = p.cards.length;
-  E.endTurn(g);
-  assert.equal(p.cards.length, before + 1);
-  // Hand-craft a set on the next turn of that player.
-  while (g.current !== p.id) { g.phase = 'attack'; g.conquered = false; E.endTurn(g); }
-  const mine = E.owned(g, p.id)[0];
-  p.cards = [{ id: 'x1', type: 'infantry', territory: mine }, { id: 'x2', type: 'infantry', territory: null }, { id: 'x3', type: 'infantry', territory: null }];
-  const reserve = g.reserve[p.id], armies = g.armies[mine];
-  const res = E.trade(g, ['x1', 'x2', 'x3']);
-  assert.equal(res.value, 4);
-  assert.equal(g.reserve[p.id], reserve + 4);
-  assert.equal(g.armies[mine], armies + 2);
-  assert.equal(p.cards.length, 0);
-});
-
-test('five cards forces a trade before attacking', () => {
-  const g = toAttack(mk(3, 5));
-  const p = E.cur(g);
-  p.cards = ['infantry', 'cavalry', 'artillery', 'infantry', 'cavalry'].map((type, i) => ({ id: 'k' + i, type, territory: null }));
-  g.reserve[p.id] = 0;
-  assert.equal(E.endReinforce(g), false);
-  const set = E.bestSet(g, p.id);
-  E.trade(g, set.map(c => c.id));
-  assert.equal(E.endReinforce(g), false, 'still has armies to place');
-  E.reinforce(g, E.owned(g, p.id)[0], 99);
-  assert.equal(E.endReinforce(g), true);
-});
-
 test('eliminating a player takes their cards', () => {
-  const g = toAttack(mk(3, 13));
-  const pid = g.current, victim = (pid + 1) % 3;
+  const g = toAttack(mk(4, 13));
+  const pid = g.current, victim = (pid + 1) % 4;
   for (const id of E.IDS) { g.owner[id] = pid; g.armies[id] = 1; }
   g.owner.japan = victim; g.armies.japan = 1; g.armies.kamchatka = 40;
-  g.players[victim].cards = [{ id: 'v1', type: 'wild', territory: null }];
+  g.players[victim].cards = [{ id: 'v1', type: 'intelligence' }];
   g.phase = 'attack'; g.reserve[pid] = 0;
   let r; do { r = E.attack(g, 'kamchatka', 'japan', 3); } while (!r.conquered);
   assert.equal(g.players[victim].alive, false);
@@ -147,7 +104,7 @@ test('eliminating a player takes their cards', () => {
 });
 
 test('full AI-only games finish with a single winner and no rule breaks', () => {
-  for (const [n, seed] of [[3, 1], [4, 2], [5, 3], [6, 4], [6, 99], [2, 5]]) {
+  for (const [n, seed] of [[4, 1], [4, 2], [4, 3], [4, 4], [4, 99], [4, 5]]) {
     const g = mk(n, seed);
     while (g.phase === 'setup') { placeSetupAI(g); E.endSetupPass(g); }
     let steps = 0;

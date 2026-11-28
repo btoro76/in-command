@@ -4,13 +4,14 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#0b1016">
-  <title>Risk</title>
+  <title>In Command</title>
+  <link rel="manifest" href="manifest.json">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230b1016'/%3E%3Ccircle cx='16' cy='16' r='8' fill='none' stroke='%233b82f6' stroke-width='3'/%3E%3C/svg%3E">
-  <link rel="stylesheet" href="css/style.css?v=5">
+  <link rel="stylesheet" href="css/style.css?v=6">
 </head>
 <body>
   <header class="topbar">
-    <div class="brand">RISK</div>
+    <div class="brand">IN COMMAND</div>
     <ol class="phases" id="phases">
       <li data-phase="reinforce">Reinforce</li>
       <li data-phase="attack">Attack</li>
@@ -48,41 +49,27 @@
     </section>
 
     <aside class="side">
-      <div class="action-card" id="action"></div>
+      <div class="action-card" id="action"></div><div class="card-strip"><button class="btn ghost" id="hand-open">Cards 0</button><button class="btn" id="buy-card">Buy card $10</button></div>
       <div class="status">
-        <h4>Players</h4>
+        <div class="table-head"><span>Players</span><span>Terr.</span><span>Armies</span><span>Cards</span><span>Cash</span></div>
         <ul class="players" id="players"></ul>
-        <h4>Continents</h4>
-        <ul class="continents" id="continents"></ul>
+        <details class="continent-details"><summary>Continents</summary>
+        <ul class="continents" id="continents"></ul></details>
       </div>
     </aside>
   </main>
 
   <div class="overlay" id="setup">
     <form class="modal setup" id="setup-form">
-      <h1>RISK</h1>
-      <p class="sub">The game of global domination</p>
-      <label>Your name <input name="name" value="Napoleon" maxlength="18" autocomplete="off"></label>
-      <fieldset>
-        <legend>Your colour</legend>
-        <div class="swatches" id="swatches"></div>
-      </fieldset>
-      <fieldset>
-        <legend>Opponents</legend>
-        <div class="seg" id="opp-count">
-          <button type="button" data-v="1">1</button><button type="button" data-v="2">2</button><button type="button" data-v="3" class="on">3</button><button type="button" data-v="4">4</button><button type="button" data-v="5">5</button>
-        </div>
-      </fieldset>
+      <div class="intro-copy"><h1>IN COMMAND</h1><p class="tagline">Power is what you make of it.</p><p>Conquer territories. Build your war chest. Play your cards wisely.</p></div>
+      <div class="intro-actions"><button class="btn primary">New Game</button><button type="button" class="btn ghost" id="continue" hidden>Continue Game</button>
       <fieldset>
         <legend>Computer speed</legend>
         <div class="seg" id="speed">
           <button type="button" data-v="0.6">Relaxed</button><button type="button" data-v="1" class="on">Normal</button><button type="button" data-v="2.5">Fast</button>
         </div>
       </fieldset>
-      <div class="row">
-        <button type="button" class="btn ghost" id="continue" hidden>Continue saved game</button>
-        <button class="btn primary">Start game</button>
-      </div>
+      <button type="button" class="intro-rules" id="intro-rules">How to Play</button></div>
     </form>
   </div>
 
@@ -90,10 +77,10 @@
     <div class="modal">
       <h2>Your cards</h2>
       <p class="sub" id="cards-sub"></p>
-      <div class="hand" id="hand"></div>
+      <div class="hand" id="hand"></div><div id="card-detail" hidden></div>
       <div class="row">
         <button class="btn ghost" id="cards-close">Close</button>
-        <button class="btn primary" id="cards-trade" disabled>Trade set</button>
+        <button class="btn primary" id="cards-trade" disabled>Play card</button>
       </div>
     </div>
   </div>
@@ -104,11 +91,11 @@
       <p>Conquer every territory. Each turn has three phases.</p>
       <h3>1 · Reinforce</h3>
       <p>You get one army for every three territories (minimum 3), plus a bonus for each continent you hold completely: Asia 7, North America 5, Europe 5, Africa 3, South America 2, Australia 2. Tap your territories to place them.</p>
-      <p>Trade three matching cards (three of a kind, one of each, or any two with a wild) for 4, 6, 8, 10, 12, 15 armies, then 5 more each time. Get 2 extra armies on a pictured territory you own. With five or more cards you must trade.</p>
+      <p>Start with $100. Capturing a territory earns $5. Buy one random card per turn for $10 and play one card per turn (normally $10). Recruitment costs $10 per division. Intelligence can automatically block theft for free.</p>
       <h3>2 · Attack</h3>
-      <p>Attack an adjacent enemy from a territory with at least 2 armies. You roll up to 3 dice (one fewer than your armies), the defender up to 2. Highest dice are compared in pairs; the defender wins ties. Take the territory and you must move in at least as many armies as dice you rolled. Take at least one territory in a turn to earn a card. Eliminate a player and you take their cards.</p>
+      <p>Attack an adjacent enemy from a territory with at least 2 armies. You roll up to 3 dice (one fewer than your armies), the defender up to 2. Highest dice are compared in pairs; the defender wins ties. Take the territory and you must move in at least as many armies as dice you rolled. Eliminate a player and you take their cards.</p>
       <h3>3 · Fortify</h3>
-      <p>Move armies once from one territory to another through a chain of territories you own, always leaving one behind. Then your turn ends.</p>
+      <p>Move armies once from one territory to another through a chain of territories you own, always leaving one behind. Then your turn ends, unless you have an extra move.</p>
       <div class="row"><button class="btn primary" id="rules-close">Got it</button></div>
     </div>
   </div>
@@ -121,6 +108,8 @@
     </div>
   </div>
 
-  <script type="module" src="js/main.js?v=5"></script>
+  <script type="module" src="js/main.js?v=6"></script>
+  <script>if("serviceWorker" in navigator) navigator.serviceWorker.register("./sw.js").catch(console.warn);</script>
 </body>
 </html>
+

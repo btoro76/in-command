@@ -303,3 +303,65 @@ legend { color: var(--muted); font-size: 12px; font-weight: 600; padding: 0; mar
 .arrow-shadow { fill: none; stroke: rgba(5, 8, 12, .75); stroke-linecap: round; }
 .arrow-head { stroke: rgba(5, 8, 12, .75); }
 @keyframes march-arrow { to { stroke-dashoffset: calc(var(--dash) * -1.6px); } }
+
+
+/* In Command: compact modern board and illustrated title page. */
+:root{--accent:#688cb1;--good:#759b7d;--bad:#b96d68;--text:#eeeae1;--muted:#a5afb7;}
+.token.fortified circle{stroke:#e7c579!important;stroke-width:3;filter:drop-shadow(0 0 4px #e7c579);}
+.card-strip{display:flex;gap:8px;padding:6px 10px;border-bottom:1px solid var(--line)}
+.card-strip .btn{flex:1}
+.table-head,.players li{display:grid;grid-template-columns:minmax(100px,1fr) repeat(4,minmax(34px,.48fr));align-items:center;gap:5px;text-align:right;padding:7px 8px;font-size:12px;font-variant-numeric:tabular-nums}
+.table-head{color:var(--muted);font-size:10px;text-transform:uppercase}
+.table-head span:first-child,.players .pname{text-align:left}
+.players .pname{display:flex;align-items:center;gap:6px;white-space:nowrap;font-size:12px}
+.players .dot{display:inline-block;width:9px;height:9px;flex:none}
+.players li{border-radius:0;border-top:1px solid var(--line)}
+.continent-details{font-size:12px;color:var(--muted);padding:5px 8px}
+.continent-details[open]{position:fixed;bottom:0;left:0;right:0;background:var(--panel);z-index:15;box-shadow:0 -10px 40px #0008;max-height:65dvh;overflow:auto}
+#setup{padding:0;background:#101c27;backdrop-filter:none}
+#setup .setup{width:100%;height:100%;max-height:none;border:0;border-radius:0;box-shadow:none;gap:0;padding:0 6% max(20px,env(safe-area-inset-bottom));justify-content:flex-end;background:linear-gradient(180deg,transparent 14%,#101c2740 36%,#101c27 70%),url('../assets/intro.webp') center top/100% auto no-repeat #101c27;text-align:center;overflow:auto}
+.intro-copy{margin:auto 0 4vh;padding-top:38vh}
+#setup h1{font:700 clamp(34px,9vw,70px)/1.05 Georgia,serif;letter-spacing:.06em;color:#f1e5ca}
+.intro-copy .tagline{margin:12px 0;color:#c6aa82;font:italic 20px Georgia,serif}
+.intro-copy p:last-child{font-size:14px;color:#e9e2d4}
+.intro-actions{display:grid;gap:11px;width:min(100%,480px);margin:0 auto}
+.intro-actions .btn{height:50px;font-size:17px}
+.intro-actions .btn.primary{background:#783034}
+.intro-rules{border:0;background:transparent;text-decoration:underline;padding:10px;cursor:pointer}
+#cards-modal .modal{width:min(540px,100%);padding:12px;gap:10px}
+#hand{grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.preview-card{position:relative;border:0;background:none;padding:0;cursor:pointer;min-width:0}
+.preview-card img{display:block;width:100%;border-radius:5px}
+.preview-card:disabled{opacity:.32}
+.preview-card span{position:absolute;right:2px;top:2px;background:#14212b;border-radius:99px;padding:2px 6px;color:white;font-weight:700}
+#card-detail{display:grid;gap:8px}
+.detail-art{width:auto;height:min(38dvh,290px);max-width:100%;object-fit:contain;justify-self:center}
+#card-detail label{display:flex;justify-content:space-between;align-items:center;gap:6px}
+#card-detail select{background:#14212b;color:#eeeae1;padding:6px;border:1px solid #405360;border-radius:5px;max-width:65%}
+@media(max-width:900px){
+ html,body{height:100%;height:100dvh;overflow:hidden}
+ body{display:flex}
+ .layout{display:flex;flex-direction:column;min-height:0}
+ .board{flex:none;aspect-ratio:var(--map-ar,1.45);max-height:none}
+ .topbar{gap:4px;padding:4px 6px}
+ .brand{font-size:10px;letter-spacing:.04em;white-space:nowrap}
+ .phases{gap:0}
+ .phases li{font-size:9px;padding:4px}
+ .top-actions{gap:3px}
+ .icon-btn{width:27px;height:29px}
+ .side{flex:1;min-height:0;overflow:hidden;padding-bottom:env(safe-area-inset-bottom)}
+ .action-card{padding:5px 9px;gap:5px;flex:1;justify-content:center;overflow:auto}
+ .action-card .hint{font-size:11px;line-height:1.2}
+ .action-card .btn,.card-strip .btn{height:32px;padding:0 8px;font-size:12px}
+ .action-card .seg button{height:25px}
+ .action-card .row{gap:4px}
+ .action-card .big-num{font-size:25px}
+ .matchup .side-box{padding:3px}
+ .matchup .side-box span{font-size:16px}
+ .dice{min-height:22px;gap:3px}
+ .die{width:22px;height:22px;font-size:12px}
+ .status{flex:none;padding:0 5px;overflow:visible}
+ .players li,.table-head{padding:5px 4px}
+ .card-strip{padding:4px 8px}
+ .continent-details{padding:2px 8px}
+}

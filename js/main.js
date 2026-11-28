@@ -1,15 +1,15 @@
-import { CONTINENTS, TERRITORIES, SEA_ROUTES } from './map-data.js?v=5';
-import * as E from './engine.js?v=5';
-import * as AI from './ai.js?v=5';
+import { CONTINENTS, TERRITORIES, SEA_ROUTES } from './map-data.js?v=6';
+import * as E from './engine.js?v=6';
+import * as AI from './ai.js?v=6';
 
 const COLORS = [
-  { name: 'Blue', hex: '#3b82f6' }, { name: 'Red', hex: '#ef4444' }, { name: 'Green', hex: '#22c55e' },
-  { name: 'Yellow', hex: '#eab308' }, { name: 'Purple', hex: '#a855f7' }, { name: 'Orange', hex: '#f97316' },
+  { name: 'Blue', hex: '#688cb1' }, { name: 'Red', hex: '#b96d68' }, { name: 'Green', hex: '#759b7d' },
+  { name: 'Yellow', hex: '#c6a552' }, { name: 'Purple', hex: '#a855f7' }, { name: 'Orange', hex: '#f97316' },
 ];
 const LEADERS = ['Elizabeth I', 'Washington', 'Genghis Khan', 'Catherine', 'Isabella', 'Bismarck', 'Cleopatra'];
 const CARD_GLYPH = { infantry: '⚔', cavalry: '♞', artillery: '✸', wild: '★' };
 const CONT_COLOR = { north_america: '#d9a441', south_america: '#d0654a', europe: '#5b8fd0', africa: '#c98a3a', asia: '#4fa36b', australia: '#a06cc0' };
-const SAVE_KEY = 'risk-save-v2';
+const SAVE_KEY = 'in-command-save-v1';
 const HUMAN = 0;
 // Where each army token sits, offset from the original label anchor; a few hand nudges.
 const NUDGE = {
@@ -215,6 +215,8 @@ function renderMap() {
     const c = tk.querySelector('circle');
     c.setAttribute('r', n >= 100 ? 11 : n >= 10 ? 9.5 : 8);
     c.style.stroke = p.color;
+    tk.classList.toggle('fortified',g.owner[id]===HUMAN && !!g.fortified[id]);
+    tk.querySelector('text').textContent = n + (g.owner[id]===HUMAN && g.temporary[id] ? '+'+g.temporary[id] : '');
     if (prevArmies[id] !== undefined && prevArmies[id] !== n) {
       tk.classList.remove('bump'); void tk.getBBox(); tk.classList.add('bump');
       if (!skipAI) floatNum(id, n - prevArmies[id]);
@@ -289,17 +291,12 @@ function renderPhases() {
 }
 
 function renderPlayers() {
-  const total = E.IDS.reduce((s, id) => s + g.armies[id], 0);
   $('#players').innerHTML = g.players.map(p => {
-    const terr = E.owned(g, p.id).length, arm = E.armiesOf(g, p.id);
-    return `<li class="${p.id === g.current ? 'now' : ''} ${p.alive ? '' : 'out'}">
-      <span class="dot" style="background:${p.color}"></span>
-      <span class="pname">${esc(p.name)}${p.human ? ' (you)' : ''}</span>
-      <span class="pincome" title="Income next turn">+${p.alive ? E.income(g, p.id) : 0}</span>
-      <span class="pstats"><span>${plural(terr, 'territory', 'territories')}</span><span>${plural(arm, 'army', 'armies')}</span><span>${plural(p.cards.length, 'card')}</span></span>
-      <span class="pbar"><i style="width:${(arm / total) * 100}%;background:${p.color}"></i></span>
-    </li>`;
+    return `<li class="${p.id===g.current?'now':''} ${p.alive?'':'out'}"><span class="pname"><i class="dot" style="background:${p.color}"></i>${esc(p.name)}</span><span>${E.owned(g,p.id).length}</span><span>${E.armiesOf(g,p.id)}</span><span>${p.cards.length}</span><span>$${p.cash}</span></li>`;
   }).join('');
+  $('#hand-open').textContent='Cards '+human().cards.length;
+  $('#buy-card').disabled=!myTurn()||!E.canUseCards(g)||g.bought||human().cash<10;
+
 }
 
 function renderContinents() {
@@ -321,7 +318,7 @@ function renderContinents() {
 function renderAction() {
   const box = $('#action');
   const p = E.cur(g);
-  const head = `<div class="who"><span class="dot" style="background:${p.color}"></span><span class="name">${esc(p.name)}</span><span class="tag">${phaseName()}</span></div>`;
+  const head = !myTurn() ? `<div class="who"><span class="dot" style="background:${p.color}"></span><span class="name">${esc(p.name)}</span><span class="tag">${phaseName()}</span></div>` : "";
 
   if (g.phase === 'gameover') { box.innerHTML = head + `<p class="hint">Game over.</p>`; return; }
 
@@ -344,19 +341,17 @@ function renderAction() {
   }
 
   if (g.phase === 'reinforce') {
-    const cards = human().cards.length, forced = E.mustTrade(g), hasSet = !!E.bestSet(g, HUMAN);
+    const forced = false;
     box.innerHTML = head + `<div class="stat-row"><span class="big-num">${res}</span><small>reinforcements</small>${res ? '<button class="btn push" id="auto">Auto-place</button>' : ''}</div>
-      <p class="hint">${forced ? 'You hold 5+ cards and must trade a set first.' : res ? 'Tap your territories to place armies.' : 'All placed. Trade another set or start attacking.'}</p>
+      <p class="hint">${forced ? 'You hold 5+ cards and must trade a set first.' : res ? 'Tap your territories to place armies.' : 'All placed. Start attacking.'}</p>
       ${res ? amountSeg : ''}
       <div class="row">
-        <button class="btn badge ${forced ? 'warn' : ''}" id="cards" ${cards ? `data-n="${cards}"` : ''}>Cards</button>
         ${res ? '' : `<button class="btn primary" id="go-attack" ${forced ? 'disabled' : ''}>Attack ›</button>`}
       </div>`;
     bindAmount();
-    $('#cards').onclick = openCards;
     if ($('#auto')) $('#auto').onclick = autoReinforce;
     if ($('#go-attack')) $('#go-attack').onclick = () => { E.endReinforce(g); ui = { ...freshUI(), amount: ui.amount }; render(); };
-    if (!res && !forced && !hasSet && E.endReinforce(g)) { render(); }
+
     return;
   }
 
@@ -379,7 +374,7 @@ function renderAction() {
   }
 
   if (g.phase === 'attack') {
-    const mustCards = human().cards.length >= 6;
+    const mustCards = false;
     let body;
     if (mustCards) {
       body = `<p class="hint">You captured cards and hold 6 or more. Trade down before continuing.</p>
@@ -421,14 +416,14 @@ function renderAction() {
       body = `<p class="hint">Move from <b>${E.T[ui.sel].name}</b> to <b>${E.T[ui.fortTo].name}</b>.</p>
         <div class="stat-row"><span class="slider-val" id="fort-v">${ui.fortN}</span><small>of ${max}</small></div>
         ${max > 1 ? `<input type="range" id="fort" min="1" max="${max}" value="${ui.fortN}">` : ''}
-        <div class="row"><button class="btn ghost" id="fort-cancel">Back</button><button class="btn primary" id="fort-go">Move &amp; end turn</button></div>`;
+        <div class="row"><button class="btn ghost" id="fort-cancel">Back</button><button class="btn primary" id="fort-go">Move armies</button></div>`;
     } else {
       body = `<p class="hint">${ui.sel ? `Moving from <b>${E.T[ui.sel].name}</b>. Tap a highlighted territory.` : 'Optionally move armies once between connected territories you own.'}</p>`;
     }
     box.innerHTML = head + body + `<div class="row"><button class="btn ${ui.fortTo ? '' : 'primary'}" id="end-turn">End turn</button></div>`;
     const r = $('#fort');
     if (r) r.oninput = () => { ui.fortN = +r.value; $('#fort-v').textContent = r.value; };
-    if ($('#fort-go')) $('#fort-go').onclick = () => { E.fortify(g, ui.sel, ui.fortTo, ui.fortN); afterHumanTurn(); };
+    if ($('#fort-go')) $('#fort-go').onclick = () => { E.fortify(g, ui.sel, ui.fortTo, ui.fortN); if(g.current===HUMAN){ui=freshUI();save();render();}else afterHumanTurn(); };
     if ($('#fort-cancel')) $('#fort-cancel').onclick = () => { ui.fortTo = null; render(); };
     $('#end-turn').onclick = () => { E.endTurn(g); afterHumanTurn(); };
   }
@@ -488,10 +483,10 @@ function onTerritory(id) {
   }
   if (g.phase === 'attack') {
     if (g.occupy) return;
-    if (human().cards.length >= 6) return openCards();
+
     if (mine) {
       if (g.armies[id] < 2) return toast('Need at least 2 armies to attack');
-      if (!E.T[id].adj.some(n => g.owner[n] !== HUMAN)) return toast('No enemies next to ' + E.T[id].name);
+      if (!E.canAttackFrom(g,id)) return toast('No enemies next to ' + E.T[id].name);
       ui.sel = ui.sel === id ? null : id; ui.target = null; ui.showRoll = null;
     } else if (ui.sel) {
       if (!E.canAttack(g, ui.sel, id)) return toast(`${E.T[id].name} doesn't border ${E.T[ui.sel].name}`);
@@ -551,57 +546,48 @@ function humanRoll(blitz) {
 
 // ---------- Cards ----------
 
-let picked = [];
-function openCards() {
-  picked = (E.bestSet(g, HUMAN) || []).map(c => c.id);
-  renderCards();
-  $('#cards-modal').hidden = false;
-}
-function renderCards() {
-  const hand = human().cards;
-  const canTrade = myTurn() && (g.phase === 'reinforce' || (g.phase === 'attack' && hand.length >= 6)) && !g.occupy;
-  $('#cards-sub').textContent = `Next set is worth ${E.tradeValue(g.trades)} armies.` + (hand.length >= 5 ? ' You must trade.' : '');
-  $('#hand').innerHTML = hand.length ? hand.map(cardHTML).join('') : '<p class="empty">No cards yet. Capture a territory on your turn to earn one.</p>';
-  const sel = hand.filter(c => picked.includes(c.id));
-  const btn = $('#cards-trade');
-  btn.disabled = !(canTrade && E.isSet(sel));
-  btn.textContent = canTrade ? `Trade for ${E.tradeValue(g.trades)}` : 'Trade on your reinforce phase';
-  $('#cards-close').disabled = canTrade && (hand.length >= 6 || (g.phase === 'reinforce' && hand.length >= 5));
-}
-function cardHTML(c) {
-  const on = picked.includes(c.id) ? 'on' : '';
-  if (!c.territory) {
-    return `<button class="card wild ${on}" data-id="${c.id}" style="--cc:#e2b93b">
-      <span class="card-name">Wild</span>
-      <span class="card-art wild-art"><span>⚔</span><span>♞</span><span>✸</span></span>
-      <span class="card-foot"><span class="card-unit">★</span><span class="card-type">Any set</span></span>
-    </button>`;
+let picked=null;
+let cardTarget=null;
+const names=['Recruitment','Intelligence','Fortifications','Offensive Surge','Diplomacy','Mobilization','Treaty','Espionage'];
+const descriptions=['Buy up to five permanent divisions for $10 each.','Steal one random card from a random opponent, or automatically block theft.','Permanently double one territory’s defending strength. Cannot move or stack.','Add five temporary offensive divisions to one territory for this turn.','Mutual nonaggression with one opponent until your next turn.','One additional fortify action.','Exchange one card with a consenting opponent.','Reveal and take an opponent’s entire hand.'];
+const artIndex=[1,0,6,7,2,4,5,3];
+function openCards(){picked=null;renderCards();$('#cards-modal').hidden=false;}
+function renderCards(){
+  const hand=human().cards;
+  $('#cards-sub').textContent='War chest $'+human().cash+(g.played?' · Card used this turn':' · One card per turn');
+  $('#hand').innerHTML=E.CARD_TYPES.map((type,i)=>{
+    const n=hand.filter(c=>c.type===type).length;
+    return `<button class="preview-card" data-type="${type}" ${n?'':'disabled'}><img src="assets/preview-${artIndex[i]}.webp" alt="${names[i]}"><span>${n}</span></button>`;
+  }).join('');
+  const c=hand.find(x=>x.id===picked), detail=$('#card-detail');detail.hidden=!c;
+  $('#hand').hidden=!!c;
+  if(c){
+    const i=E.CARD_TYPES.indexOf(c.type), opponents=g.players.filter(p=>p.alive&&p.id!==HUMAN);
+    const territory=['recruitment','fortifications','offensive-surge'].includes(c.type);
+    const opponent=['espionage','diplomacy','treaty'].includes(c.type);
+    detail.innerHTML=`<img class="detail-art" src="assets/detail-${artIndex[i]}.webp" alt="${names[i]}"><p>${descriptions[i]}</p>
+    ${territory?`<label>Territory <select id="card-territory">${E.owned(g,HUMAN).filter(t=>c.type!=='fortifications'||!g.fortified[t]).map(t=>`<option value="${t}">${E.T[t].name}</option>`).join('')}</select></label>`:''}
+    ${opponent?`<label>Opponent <select id="card-opponent">${opponents.map(p=>`<option value="${p.id}">${p.name}</option>`).join('')}</select></label>`:''}
+    ${c.type==='recruitment'?`<label>Divisions <select id="card-n">${[1,2,3,4,5].filter(n=>n*10<=human().cash).map(n=>`<option>${n}</option>`).join('')}</select></label>`:''}
+    ${c.type==='treaty'?`<label>Offer <select id="card-offer">${hand.filter(x=>x.id!==c.id).map(x=>`<option value="${x.id}">${names[E.CARD_TYPES.indexOf(x.type)]}</option>`).join('')}</select></label>`:''}
+    <button class="btn ghost" id="card-back">Back to cards</button>`;
+    $('#card-back').onclick=()=>{picked=null;renderCards()};
   }
-  const t = E.T[c.territory], b = el[t.id].getBBox(), pad = Math.max(b.width, b.height) * 0.08;
-  const mine = g.owner[t.id] === HUMAN;
-  return `<button class="card ${on} ${mine ? 'mine' : ''}" data-id="${c.id}" style="--cc:${CONT_COLOR[t.continent]}">
-    <span class="card-name">${t.name}</span>
-    <svg class="card-art" viewBox="${b.x - pad} ${b.y - pad} ${b.width + pad * 2} ${b.height + pad * 2}" preserveAspectRatio="xMidYMid meet"><path d="${t.d}"/></svg>
-    <span class="card-foot"><span class="card-unit">${CARD_GLYPH[c.type]}</span><span class="card-type">${c.type}</span></span>
-    ${mine ? '<span class="card-badge">+2</span>' : ''}
-  </button>`;
+  $('#cards-trade').disabled=!c||!myTurn()||!E.canUseCards(g)||g.played||human().cash<10;
+  $('#cards-trade').textContent=c?.type==='recruitment'?'Recruit · $10 each':'Play · $10';
 }
-$('#hand').onclick = e => {
-  const id = e.target.closest('.card')?.dataset.id;
-  if (!id) return;
-  picked = picked.includes(id) ? picked.filter(x => x !== id) : [...picked, id].slice(-3);
-  renderCards();
+$('#hand').onclick=e=>{const type=e.target.closest('[data-type]')?.dataset.type;if(type){picked=human().cards.find(c=>c.type===type)?.id;renderCards()}};
+$('#cards-trade').onclick=()=>{
+  const opts={target:Number($('#card-opponent')?.value),territory:$('#card-territory')?.value,n:Number($('#card-n')?.value),offer:$('#card-offer')?.value,accepted:AI.acceptTreaty(g,Number($('#card-opponent')?.value),$('#card-offer')?.value)};
+  const selected=human().cards.find(c=>c.id===picked);
+  const before=new Set(human().cards.map(c=>c.id));
+  if(!E.playCard(g,picked,opts)){$('#cards-sub').textContent='Card cannot be played now, or agreement declined.';return}
+  picked=null;save();render();renderCards();
+  if(['intelligence','espionage','treaty'].includes(selected?.type)){const acquired=human().cards.filter(c=>!before.has(c.id));$('#cards-sub').textContent=acquired.length?'Received: '+acquired.map(c=>names[E.CARD_TYPES.indexOf(c.type)]).join(', '):'No cards received.';}else $('#cards-modal').hidden=true;
 };
-$('#cards-trade').onclick = () => {
-  const r = E.trade(g, picked);
-  if (!r) return;
-  toast(`+${r.value} armies` + (r.bonus ? ` · +2 on ${E.T[r.bonus].name}` : ''), human().color);
-  picked = (E.bestSet(g, HUMAN) || []).map(c => c.id);
-  save(); render();
-  if (human().cards.length < 5 && g.phase === 'reinforce') $('#cards-modal').hidden = true;
-  else renderCards();
-};
-$('#cards-close').onclick = () => { $('#cards-modal').hidden = true; };
+$('#cards-close').onclick=()=>{$('#cards-modal').hidden=true};
+$('#hand-open').onclick=openCards;
+$('#buy-card').onclick=()=>{if(!myTurn())return;const c=E.buyCard(g);if(c){save();render();openCards();picked=c.id;renderCards()}};
 
 // ---------- AI turns ----------
 
@@ -648,7 +634,7 @@ async function runAI() {
           extra = 500;
         }
       }
-      if (a.type === 'trade') toast(`${p.name} traded cards for armies`, p.color);
+      if (a.type === 'buyCard' || a.type === 'playCard') toast(`${p.name} ${a.type==='buyCard'?'bought':'played'} a card`, p.color);
       if (a.type === 'place') flash(a.id);
       if (['endAttack', 'endTurn', 'fortify', 'place', 'endReinforce'].includes(a.type)) { aiFocus = null; ui.showRoll = a.type === 'fortify' ? null : ui.showRoll; }
       render();
@@ -701,20 +687,13 @@ function loadSave() { try { const s = localStorage.getItem(SAVE_KEY); return s ?
 function showSetup() {
   $('#setup').hidden = false;
   $('#continue').hidden = !loadSave();
-  $('#swatches').innerHTML = COLORS.map((c, i) => `<button type="button" title="${c.name}" style="background:${c.hex}" class="${i === setupChoice.color ? 'on' : ''}" data-i="${i}"></button>`).join('');
 }
-$('#swatches').onclick = e => { const i = e.target.dataset.i; if (i != null) { setupChoice.color = +i; showSetup(); } };
-$('#opp-count').onclick = e => { const v = e.target.dataset.v; if (!v) return; setupChoice.opponents = +v; segOn('#opp-count', v); };
 $('#speed').onclick = e => { const v = e.target.dataset.v; if (!v) return; speed = +v; segOn('#speed', v); };
 function segOn(sel, v) { document.querySelectorAll(sel + ' button').forEach(b => b.classList.toggle('on', b.dataset.v === v)); }
 
 $('#setup-form').onsubmit = e => {
   e.preventDefault();
-  const name = new FormData(e.target).get('name').trim() || 'You';
-  const colors = [COLORS[setupChoice.color].hex, ...COLORS.filter((_, i) => i !== setupChoice.color).map(c => c.hex)];
-  const leaders = [...LEADERS].sort(() => Math.random() - 0.5);
-  const players = [{ name, color: colors[0], human: true }];
-  for (let i = 0; i < setupChoice.opponents; i++) players.push({ name: leaders[i], color: colors[i + 1] });
+  const players = ['Napoleon','Elizabeth I','Washington','Genghis Khan'].map((name,i)=>({name,color:COLORS[i].hex,human:i===0}));
   g = E.newGame({ players });
   start();
 };
@@ -722,6 +701,7 @@ $('#continue').onclick = () => { g = loadSave(); if (g) start(); };
 
 function start() {
   $('#setup').hidden = true;
+  save();
   $('#end-modal').hidden = true;
   Object.keys(prevArmies).forEach(k => delete prevArmies[k]);
   ui = freshUI();
@@ -740,6 +720,7 @@ $('#continents').addEventListener('pointerover', e => {
   if (c !== ui.hoverContinent) { ui.hoverContinent = c; renderMap(); }
 });
 $('#continents').addEventListener('pointerleave', () => { ui.hoverContinent = null; renderMap(); });
+$('#intro-rules').onclick = () => { $('#rules-modal').hidden = false; };
 $('#btn-rules').onclick = () => { $('#rules-modal').hidden = false; };
 $('#rules-close').onclick = () => { $('#rules-modal').hidden = true; };
 $('#btn-menu').onclick = () => { if (!aiRunning) showSetup(); else skipAI = true; };
@@ -760,3 +741,4 @@ window.__risk = { get g() { return g; }, E, AI };
 
 buildMap();
 showSetup();
+
