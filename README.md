@@ -14,6 +14,11 @@ python3 -m http.server   # then open http://localhost:8000
 
 It's hosted on GitHub Pages from the `master` branch. The game autosaves in the browser, so you can close the tab and continue later.
 
+## Game modes
+
+- **Classic:** randomly distributed starting territories.
+- **Empires:** four fixed connected regional empires, 10–11 territories each. Napoleon starts in Europe, Elizabeth I in Africa and the Middle East, Washington in the Americas, and Genghis Khan in Asia and Australia. Some border territories are reassigned for balance. Each player starts with 30 divisions and $100; normal placement and continent bonuses apply.
+
 ## Rules
 
 Four fixed commanders. Each starts with $100. Capturing a territory earns $5.

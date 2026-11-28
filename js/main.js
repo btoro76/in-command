@@ -1,6 +1,6 @@
-import { CONTINENTS, TERRITORIES, SEA_ROUTES } from './map-data.js?v=8';
-import * as E from './engine.js?v=8';
-import * as AI from './ai.js?v=8';
+import { CONTINENTS, TERRITORIES, SEA_ROUTES } from './map-data.js?v=9';
+import * as E from './engine.js?v=9';
+import * as AI from './ai.js?v=9';
 
 const COLORS = [
   { name: 'Blue', hex: '#688cb1' }, { name: 'Red', hex: '#b96d68' }, { name: 'Green', hex: '#759b7d' },
@@ -710,6 +710,8 @@ function loadSave() { try { const s = localStorage.getItem(SAVE_KEY); return s ?
 
 // ---------- Setup screen ----------
 
+let gameMode = 'classic';
+$('#game-mode').onclick = ev => { const mode = ev.target.dataset.v; if(!['classic','empires'].includes(mode))return; gameMode=mode; segOn('#game-mode',mode); $('#mode-hint').textContent=mode==='empires'?'Four connected regional empires.':'Randomly distributed territories.'; };
 function showSetup() {
   $('#setup').hidden = false;
   $('#continue').hidden = !loadSave();
@@ -720,7 +722,7 @@ function segOn(sel, v) { document.querySelectorAll(sel + ' button').forEach(b =>
 $('#setup-form').onsubmit = e => {
   e.preventDefault();
   const players = ['Napoleon','Elizabeth I','Washington','Genghis Khan'].map((name,i)=>({name,color:COLORS[i].hex,human:i===0}));
-  g = E.newGame({ players });
+  g = E.newGame({ players, mode: gameMode });
   start();
 };
 $('#continue').onclick = () => { g = loadSave(); if (g) start(); };

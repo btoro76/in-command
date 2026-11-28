@@ -1,5 +1,5 @@
 // In Command rules. Pure state + functions, no DOM, so it can be tested in Node.
-import { CONTINENTS, TERRITORIES } from './map-data.js?v=8';
+import { CONTINENTS, TERRITORIES } from './map-data.js?v=9';
 
 export const T = Object.fromEntries(TERRITORIES.map(t => [t.id, t]));
 export const IDS = TERRITORIES.map(t => t.id);
@@ -23,11 +23,13 @@ function shuffle(a, rand) {
   return a;
 }
 
-export function newGame({ players, seed = Date.now() }) {
+export const EMPIRES = [{"name":"Europe","territories":["iceland","uk","scandinavia","western_europe","northern_europe","ukraine","greenland","ural","siberia","yakutsk"]},{"name":"Africa & Middle East","territories":["north_africa","egypt","east_africa","congo","south_africa","madagascar","middle_east","afghanistan","india","southern_europe"]},{"name":"Americas","territories":["northwest_territory","alberta","ontario","quebec","western_us","eastern_us","central_america","venezuela","peru","brazil","argentina"]},{"name":"Asia & Australia","territories":["alaska","kamchatka","irkutsk","mongolia","japan","china","siam","indonesia","new_guinea","western_australia","eastern_australia"]}];
+
+export function newGame({ players, seed = Date.now(), mode = 'classic' }) {
   if (players.length !== 4) throw new Error('Four players required');
   const rand = rng(seed);
   const g = {
-    seed, rand: null,
+    seed, rand: null, mode: mode === 'empires' ? 'empires' : 'classic',
     players: players.map((p, i) => ({ id: i, name: p.name, color: p.color, human: !!p.human, cards: [], alive: true, cash: 100 })),
     owner: {}, armies: {},
     current: 0, phase: 'setup', turn: 0,
@@ -42,8 +44,12 @@ export function newGame({ players, seed = Date.now() }) {
   g.rand = rand;
 
   // Deal territories round-robin, one army each.
-  const order = shuffle([...IDS], rand);
-  order.forEach((id, i) => { const pid = i % players.length; g.owner[id] = pid; g.armies[id] = 1; });
+  if(g.mode === 'empires') {
+    EMPIRES.forEach((empire,pid)=>empire.territories.forEach(id=>{g.owner[id]=pid;g.armies[id]=1;}));
+  } else {
+    const order = shuffle([...IDS], rand);
+    order.forEach((id, i) => { const pid = i % players.length; g.owner[id] = pid; g.armies[id] = 1; });
+  }
   const start = START_ARMIES[players.length];
   g.players.forEach(p => { g.reserve[p.id] = start - owned(g, p.id).length; });
   g.current = g.first = Math.floor(rand() * players.length);

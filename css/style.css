@@ -365,3 +365,6 @@ legend { color: var(--muted); font-size: 12px; font-weight: 600; padding: 0; mar
  .card-strip{padding:4px 8px}
  .continent-details{padding:2px 8px}
 }
+
+/* Compact mode selector on title screen; do not change gameplay map. */
+#game-mode button{min-height:36px}#mode-hint{color:var(--muted);font-size:12px;line-height:1.2}#setup .intro-copy{padding-top:clamp(120px,28dvh,300px);margin:auto 0 2vh}#setup .intro-actions{gap:8px}

@@ -9,7 +9,7 @@
   <meta name="description" content="Conquer territories, build your war chest and play your cards wisely.">
   <link rel="manifest" href="manifest.json">
   <link rel="icon" type="image/png" href="assets/icon-192.png">
-  <link rel="stylesheet" href="css/style.css?v=8">
+  <link rel="stylesheet" href="css/style.css?v=9">
 </head>
 <body>
   <header class="topbar">
@@ -64,7 +64,7 @@
   <div class="overlay" id="setup">
     <form class="modal setup" id="setup-form">
       <div class="intro-copy"><h1>IN COMMAND</h1><p class="tagline">Power is what you make of it.</p><p>Conquer territories. Build your war chest. Play your cards wisely.</p></div>
-      <div class="intro-actions"><button class="btn primary">New Game</button><button type="button" class="btn ghost" id="continue" hidden>Continue Game</button>
+      <div class="intro-actions"><fieldset><legend>Game mode</legend><div class="seg" id="game-mode"><button type="button" data-v="classic" class="on">Classic</button><button type="button" data-v="empires">Empires</button></div><small id="mode-hint">Randomly distributed territories.</small></fieldset><button class="btn primary">New Game</button><button type="button" class="btn ghost" id="continue" hidden>Continue Game</button>
       <fieldset>
         <legend>Computer speed</legend>
         <div class="seg" id="speed">
@@ -90,7 +90,7 @@
   <div class="overlay" id="rules-modal" hidden>
     <div class="modal rules">
       <h2>How to play</h2>
-      <p>Conquer every territory. Each turn has three phases.</p>
+      <p>Conquer every territory. Classic starts with randomly distributed territories; Empires starts with four connected regional holdings of 10–11 territories. Both modes use the same army placement and turn rules. Each turn has three phases.</p>
       <h3>1 · Reinforce</h3>
       <p>You get one army for every three territories (minimum 3), plus a bonus for each continent you hold completely: Asia 7, North America 5, Europe 5, Africa 3, South America 2, Australia 2. Tap your territories to place them.</p>
       <p>Start with $100. Capturing a territory earns $5. Earn one Recruitment or Mobilization card each turn you capture a territory. Buy one random strategic card per turn for $10. Play one card per turn for free. Recruitment costs $10 per division. Intelligence can automatically block theft for free.</p>
@@ -110,7 +110,7 @@
     </div>
   </div>
 
-  <script type="module" src="js/main.js?v=8"></script>
+  <script type="module" src="js/main.js?v=9"></script>
   <script>if("serviceWorker" in navigator) navigator.serviceWorker.register("./sw.js").catch(console.warn);</script>
 </body>
 </html>
