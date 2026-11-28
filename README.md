@@ -1,6 +1,6 @@
 # In Command
 
-**▶ Play: https://btoro76.github.io/risk/**
+**▶ Play: https://btoro76.github.io/in-command/**
 
 Territory strategy with a war chest and strategic cards, in the browser. Plain HTML, CSS and JavaScript — no build step.
 
@@ -17,7 +17,7 @@ It's hosted on GitHub Pages from the `master` branch. The game autosaves in the 
 ## Rules
 
 Four fixed commanders. Each starts with $100. Capturing a territory earns $5.
-Buy one random card per turn for $10; activate one card per turn for $10, except recruitment at $10 per division. Intelligence automatically blocks card theft at no cost. No escalating exchanges or passive income.
+Earn one Recruitment or Mobilization card per turn in which you conquer at least one territory. Buy one random strategic card per turn for $10 (Recruitment cannot be purchased). Activate one card per turn for free, except Recruitment at $10 per division. Intelligence automatically blocks card theft at no cost. No escalating exchanges or passive income.
 
 The original board and connections are unchanged. Reinforce, attack and fortify phases remain. Install from the browser for immersive fullscreen and offline play.
 

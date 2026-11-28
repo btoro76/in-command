@@ -1,7 +1,7 @@
 // Computer opponents. nextAction() returns one step at a time so the UI can animate it;
 // playAITurn() runs a whole turn instantly (used by tests and the fast-forward).
-import { CONTINENTS } from './map-data.js?v=7';
-import * as E from './engine.js?v=7';
+import { CONTINENTS } from './map-data.js?v=8';
+import * as E from './engine.js?v=8';
 
 const enemyAdj = (g, id) => E.T[id].adj.filter(n => g.owner[n] !== g.owner[id]);
 const enemyPressure = (g, id) => enemyAdj(g, id).reduce((s, n) => s + g.armies[n], 0);
