@@ -17,7 +17,7 @@ It's hosted on GitHub Pages from the `master` branch. The game autosaves in the 
 ## Game modes
 
 - **Classic:** randomly distributed starting territories.
-- **Empires:** four fixed connected regional empires, 9–12 territories each. Napoleon starts in Europe, Xerxes in Africa and the Middle East, Washington in the Americas, and Genghis Khan in Asia and Australia. Greenland belongs to Europe, Alaska to Asia & Australia, and Brazil to the Americas. Some other border territories are reassigned for balance. Each player starts with 30 divisions and $100; normal placement and continent bonuses apply.
+- **Empires:** four fixed connected regional empires, 10–11 territories each. Napoleon starts in Europe, Xerxes in Africa and the Middle East, Washington in the Americas, and Genghis Khan in Asia and Australia. Greenland belongs to Europe, Alaska to Asia & Australia, and Brazil to the Americas. Western Europe (including Spain) belongs to Xerxes. Some other border territories are reassigned for balance. Each player starts with 30 divisions and $100; normal placement and continent bonuses apply.
 
 ## Rules
 

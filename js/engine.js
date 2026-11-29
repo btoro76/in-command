@@ -1,5 +1,5 @@
 // In Command rules. Pure state + functions, no DOM, so it can be tested in Node.
-import { CONTINENTS, TERRITORIES } from './map-data.js?v=12';
+import { CONTINENTS, TERRITORIES } from './map-data.js?v=13';
 
 export const T = Object.fromEntries(TERRITORIES.map(t => [t.id, t]));
 export const IDS = TERRITORIES.map(t => t.id);
@@ -25,7 +25,7 @@ function shuffle(a, rand) {
   return a;
 }
 
-export const EMPIRES = [{"name":"Europe","territories":["iceland","uk","scandinavia","western_europe","northern_europe","ukraine","ural","siberia","yakutsk","southern_europe","irkutsk","greenland"]},{"name":"Africa & Middle East","territories":["north_africa","egypt","east_africa","congo","south_africa","madagascar","middle_east","afghanistan","india"]},{"name":"Americas","territories":["northwest_territory","ontario","quebec","western_us","eastern_us","central_america","venezuela","peru","argentina","brazil"]},{"name":"Asia & Australia","territories":["kamchatka","mongolia","japan","china","siam","indonesia","new_guinea","western_australia","eastern_australia","alberta","alaska"]}];
+export const EMPIRES = [{"name":"Europe","territories":["iceland","uk","scandinavia","northern_europe","ukraine","ural","siberia","yakutsk","southern_europe","irkutsk","greenland"]},{"name":"Africa & Middle East","territories":["north_africa","egypt","east_africa","congo","south_africa","madagascar","middle_east","afghanistan","india","western_europe"]},{"name":"Americas","territories":["northwest_territory","ontario","quebec","western_us","eastern_us","central_america","venezuela","peru","argentina","brazil"]},{"name":"Asia & Australia","territories":["kamchatka","mongolia","japan","china","siam","indonesia","new_guinea","western_australia","eastern_australia","alberta","alaska"]}];
 
 export function newGame({ players, seed = Date.now(), mode = 'classic' }) {
   if (players.length !== 4) throw new Error('Four players required');
