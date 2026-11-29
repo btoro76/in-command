@@ -1,7 +1,7 @@
 // Computer opponents. nextAction() returns one step at a time so the UI can animate it;
 // playAITurn() runs a whole turn instantly (used by tests and the fast-forward).
-import { CONTINENTS } from './map-data.js?v=10';
-import * as E from './engine.js?v=10';
+import { CONTINENTS } from './map-data.js?v=11';
+import * as E from './engine.js?v=11';
 
 const enemyAdj = (g, id) => E.T[id].adj.filter(n => g.owner[n] !== g.owner[id]);
 const enemyPressure = (g, id) => enemyAdj(g, id).reduce((s, n) => s + g.armies[n], 0);
@@ -51,9 +51,9 @@ function bestAttack(g, pid) {
   let best = null, bestScore = 0;
   for (const from of E.owned(g, pid)) {
     if (E.offensiveStrength(g,from) < 3) continue;
-    for (const to of E.T[from].adj) {
+    for (const to of new Set([...E.T[from].adj,...(E.navalReady(g)&&g.naval.from===from?[g.naval.to]:[])])) {
       if (!E.canAttack(g,from,to)) continue;
-      const a = E.offensiveStrength(g,from), d = g.armies[to];
+      const a = E.attackStrength(g,from,to), d = g.armies[to];
       const edge = a - 1 - d;
       if (edge < 2 && !(a >= 4 && a / d >= 2)) continue;
       let s = edge + a / d;
@@ -69,7 +69,7 @@ function bestAttack(g, pid) {
 
 function occupyAmount(g) {
   const { from, to, min } = g.occupy;
-  const max = g.armies[from] - 1;
+  const max = g.occupy.max??g.armies[from]-1;
   const fromThreat = enemyAdj(g, from).length, toThreat = enemyAdj(g, to).length;
   if (fromThreat === 0) return max;
   if (toThreat === 0) return min;
@@ -100,7 +100,8 @@ export function nextAction(g) {
           let opts=null;
           if(c.type==='recruitment'&&own.length&&p.cash>=10)opts={territory:own[0],n:Math.min(5,Math.floor(p.cash/10))};
           if(c.type==='fortifications'&&!p.fortUsed){const t=own.find(id=>!g.fortified[id]);if(t)opts={territory:t};}
-          if(['offensive-surge','grand-offensive'].includes(c.type)){const t=own.find(id=>E.canOccupyFrom(g,id));if(t)opts={territory:t};}
+          if(c.type==='offensive-surge'){const t=own.find(id=>E.canOccupyFrom(g,id));if(t)opts={territory:t};}
+          if(c.type==='naval-expedition'){const from=E.owned(g,pid).filter(id=>E.navalTargets(g,id).length&&g.armies[id]>=3).sort((x,y)=>g.armies[y]-g.armies[x])[0];if(from){const to=E.navalTargets(g,from).sort((x,y)=>g.armies[x]-g.armies[y])[0];opts={territory:from,to,n:Math.min(5,g.armies[from]-1)};}}
           if(c.type==='espionage'&&target?.cards.length)opts={target:target.id,steal:target.cards[Math.floor(g.rand()*target.cards.length)].id};
           if(c.type==='mobilization')opts={};
           if(c.type==='imperial-treasury'||c.type==='relentless-advance')opts={};

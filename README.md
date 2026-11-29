@@ -44,4 +44,6 @@ Originally forked from [rzencoder/risk](https://github.com/rzencoder/risk).
 
 ## Card categories
 
-Common (24% each): Intelligence, Mobilization. Uncommon (12% each): Fortifications, Offensive Surge, Espionage. Rare (4% each): Grand Offensive, Imperial Treasury, Continental Army, Relentless Advance. Recruitment is earned only. Empires commanders have four uses of their signature rare ability, subject to one activation per turn. Fortifications are limited to one placement per player per game and four extra defensive divisions. Offensive Surge adds four temporary divisions. Espionage reveals a hand and steals one chosen card. Diplomacy and Treaty are removed.
+Common (24% each): Intelligence, Mobilization. Uncommon (12% each): Fortifications, Offensive Surge, Espionage. Rare (4% each): Naval Expedition, Imperial Treasury, Continental Army, Relentless Advance. Recruitment is earned only. Empires commanders have four uses of their signature rare ability, subject to one activation per turn. Fortifications are limited to one placement per player per game and four extra defensive divisions. Offensive Surge adds four temporary divisions. Espionage reveals a hand and steals one chosen card. Diplomacy and Treaty are removed.
+
+Naval Expedition: choose an owned coastal territory and enemy coastal destination, allocate spare permanent divisions and receive five temporary divisions. Surviving temporary divisions advance on capture and expire before Fortify. Empires starts use adjusted connected regions.

@@ -1,12 +1,12 @@
 // In Command rules. Pure state + functions, no DOM, so it can be tested in Node.
-import { CONTINENTS, TERRITORIES } from './map-data.js?v=10';
+import { CONTINENTS, TERRITORIES } from './map-data.js?v=11';
 
 export const T = Object.fromEntries(TERRITORIES.map(t => [t.id, t]));
 export const IDS = TERRITORIES.map(t => t.id);
 export const START_ARMIES = { 2: 40, 3: 35, 4: 30, 5: 25, 6: 20 };
-export const CARD_TYPES = ["recruitment","intelligence","fortifications","offensive-surge","mobilization","espionage","grand-offensive","imperial-treasury","continental-army","relentless-advance"];
+export const CARD_TYPES = ["recruitment","intelligence","fortifications","offensive-surge","mobilization","espionage","naval-expedition","imperial-treasury","continental-army","relentless-advance"];
 export const CARD_WEIGHTS = [0,24,12,12,24,12,4,4,4,4];
-export const SIGNATURES=['grand-offensive','imperial-treasury','continental-army','relentless-advance'];
+export const SIGNATURES=['naval-expedition','imperial-treasury','continental-army','relentless-advance'];
 export const playableCards=(g,p)=>[...p.cards,...(g.mode==='empires'&&p.signatureUses>0?[{id:'signature-'+p.id,type:SIGNATURES[p.id],signature:true}]:[])];
 
 export function rng(seed = Date.now()) {
@@ -25,7 +25,7 @@ function shuffle(a, rand) {
   return a;
 }
 
-export const EMPIRES = [{"name":"Europe","territories":["iceland","uk","scandinavia","western_europe","northern_europe","ukraine","greenland","ural","siberia","yakutsk"]},{"name":"Africa & Middle East","territories":["north_africa","egypt","east_africa","congo","south_africa","madagascar","middle_east","afghanistan","india","southern_europe"]},{"name":"Americas","territories":["northwest_territory","alberta","ontario","quebec","western_us","eastern_us","central_america","venezuela","peru","brazil","argentina"]},{"name":"Asia & Australia","territories":["alaska","kamchatka","irkutsk","mongolia","japan","china","siam","indonesia","new_guinea","western_australia","eastern_australia"]}];
+export const EMPIRES = [{"name":"Europe","territories":["iceland","uk","scandinavia","western_europe","northern_europe","ukraine","ural","siberia","yakutsk","southern_europe","irkutsk"]},{"name":"Africa & Middle East","territories":["north_africa","egypt","east_africa","congo","south_africa","madagascar","middle_east","afghanistan","india","brazil"]},{"name":"Americas","territories":["northwest_territory","ontario","quebec","western_us","eastern_us","central_america","venezuela","peru","argentina","greenland"]},{"name":"Asia & Australia","territories":["alaska","kamchatka","mongolia","japan","china","siam","indonesia","new_guinea","western_australia","eastern_australia","alberta"]}];
 
 export function newGame({ players, seed = Date.now(), mode = 'classic' }) {
   if (players.length !== 4) throw new Error('Four players required');
@@ -112,7 +112,7 @@ function beginGame(g) {
 export function startTurn(g) {
   const p = cur(g);
   g.phase = 'reinforce';
-  g.bought = false; g.played = false; g.doubleCash=false; g.extraMove = false; g.temporary = {};
+  g.bought = false; g.played = false; g.doubleCash=false; g.naval=null; g.extraMove = false; g.temporary = {};
   g.truces = []; g.damage={};
   g.conquered = false;
   g.occupy = null;
@@ -156,9 +156,22 @@ export function buyCard(g) {
 }
 export const canUseCards = g => ['reinforce','attack','fortify'].includes(g.phase) && !g.occupy;
 export const truce = (g,a,b) => g.truces.some(t => (t.initiator===a && t.other===b)||(t.initiator===b && t.other===a));
+// Board-game coastal territories, not extra permanent adjacency.
+export const COASTAL = new Set(IDS.filter(id=>!['alberta','ontario','afghanistan','ural','mongolia','irkutsk','congo'].includes(id)));
+export function navalTargets(g,from){return COASTAL.has(from)&&g.owner[from]===g.current&&g.armies[from]>1?IDS.filter(to=>COASTAL.has(to)&&g.owner[to]!==g.current):[];}
+export function cardUnavailable(g,p,c){
+ if(g.current!==p.id||!canUseCards(g))return 'Available during your turn after occupation.';
+ if(g.played)return 'Card already used this turn.';
+ if(c.type==='recruitment'&&p.cash<10)return 'Recruitment costs $10 per division.';
+ if(c.type==='fortifications'&&p.fortUsed)return 'Fortifications already used this game.';
+ if(['offensive-surge','naval-expedition'].includes(c.type)&&g.phase==='fortify')return 'Use before ending attacks.';
+ if(c.type==='naval-expedition'&&!owned(g,p.id).some(id=>navalTargets(g,id).length))return 'Need a coastal territory with spare divisions.';
+ if(c.type==='espionage'&&!g.players.some(x=>x.alive&&x.id!==p.id&&x.cards.length))return 'No opponent has cards.';
+ return '';
+}
 export function playCard(g,id,opts={}) {
   const p=cur(g), c=playableCards(g,p).find(x=>x.id===id);
-  if (!c || !canUseCards(g) || g.played) return false;
+  if (!c || cardUnavailable(g,p,c)) return false;
   const n=Number(opts.n), cost=c.type==='recruitment'?10*n:0;
   if (!Number.isInteger(cost)||cost<0||p.cash<cost) return false;
   const target=g.players[opts.target], territory=opts.territory;
@@ -166,7 +179,8 @@ export function playCard(g,id,opts={}) {
   const own= territory && g.owner[territory]===p.id;
   if(c.type==='recruitment' && (!Number.isInteger(n)||n<1||n>5||!own)) return false;
   if(c.type==='fortifications' && (!own||g.fortified[territory]||p.fortUsed)) return false;
-  if(['offensive-surge','grand-offensive'].includes(c.type) && (!own||g.phase==='fortify')) return false;
+  if(c.type==='offensive-surge' && !own) return false;
+  if(c.type==='naval-expedition'&&(!navalTargets(g,territory).includes(opts.to)||!Number.isInteger(n)||n<1||n>=g.armies[territory]))return false;
   if(c.type==='continental-army'&&!own)return false;
   if(c.type==='espionage'&&(!validTarget||!target.cards.some(x=>x.id===opts.steal)))return false;
   const opponents=g.players.filter(x=>x.alive&&x.id!==p.id);
@@ -184,7 +198,7 @@ export function playCard(g,id,opts={}) {
     case 'recruitment':g.armies[territory]+=n;break;
     case 'fortifications':g.fortified[territory]=true;p.fortUsed=true;g.damage[territory]=0;break;
     case 'offensive-surge':g.temporary[territory]=(g.temporary[territory]||0)+4;break;
-    case 'grand-offensive':g.temporary[territory]=(g.temporary[territory]||0)+8;break;
+    case 'naval-expedition':g.naval={from:territory,to:opts.to,permanent:n,temporary:5};break;
     case 'imperial-treasury':p.cash+=50;break;
     case 'continental-army':g.armies[territory]+=5;break;
     case 'relentless-advance':g.doubleCash=true;break;
@@ -192,27 +206,29 @@ export function playCard(g,id,opts={}) {
   }
   say(g,p.name+' played '+c.type,'card');return true;
 }
-export const offensiveStrength=(g,id)=>g.armies[id]+(g.temporary[id]||0);
+export const offensiveStrength=(g,id)=>g.armies[id]+(g.temporary[id]||0)+(g.naval?.from===id?g.naval.temporary:0);
+export const isNaval=(g,from,to)=>g.naval?.from===from&&g.naval?.to===to;
+export const navalReady=(g)=>!!g.naval&&g.naval.permanent>0&&g.owner[g.naval.from]===g.current&&g.owner[g.naval.to]!==g.current;
+export const attackStrength=(g,from,to)=>isNaval(g,from,to)?1+g.naval.permanent+g.naval.temporary:g.armies[from]+(g.temporary[from]||0);
 export const defenseStrength=(g,id)=>g.fortified[id]?g.armies[id]+Math.max(0,Math.min(4,g.armies[id])-(g.damage[id]||0)):g.armies[id];
 
 // ---------- Attack ----------
 
 export function canOccupyFrom(g,id){return g.armies[id]>1 || [...reachable(g,id)].some(t=>g.armies[t]>1);}
 export function canAttackFrom(g, id) {
-  return g.owner[id] === g.current && offensiveStrength(g,id) >= 2 && canOccupyFrom(g,id) && T[id].adj.some(n => g.owner[n] !== g.current && !truce(g,g.current,g.owner[n]));
+  return g.owner[id]===g.current && ((navalReady(g)&&g.naval.from===id)|| (g.armies[id]+(g.temporary[id]||0)>=2&&canOccupyFrom(g,id)&&T[id].adj.some(n=>g.owner[n]!==g.current)));
 }
 
 export function canAttack(g, from, to) {
-  return g.phase === 'attack' && !g.occupy && g.owner[from] === g.current && offensiveStrength(g,from) >= 2 && canOccupyFrom(g,from)
-    && T[from].adj.includes(to) && g.owner[to] !== g.current && !truce(g,g.current,g.owner[to]);
+  return g.phase==='attack'&&!g.occupy&&g.owner[from]===g.current&&g.owner[to]!==g.current&&(isNaval(g,from,to)?navalReady(g):T[from].adj.includes(to)&&attackStrength(g,from,to)>=2&&canOccupyFrom(g,from));
 }
 
-export const maxAttackDice = (g, from) => Math.min(3, offensiveStrength(g,from) - 1);
+export const maxAttackDice = (g,from,to) => Math.min(3,attackStrength(g,from,to)-1);
 
 // One roll. Returns { att, def, attLoss, defLoss, conquered }.
 export function attack(g, from, to, dice = 3) {
   if (!canAttack(g, from, to)) return null;
-  const a = Math.max(1, Math.min(dice, maxAttackDice(g, from)));
+  const a = Math.max(1, Math.min(dice, maxAttackDice(g, from,to)));
   const d = Math.min(2, defenseStrength(g,to));
   const roll = n => Array.from({ length: n }, () => 1 + Math.floor(g.rand() * 6)).sort((x, y) => y - x);
   const att = roll(a), def = roll(d);
@@ -220,9 +236,9 @@ export function attack(g, from, to, dice = 3) {
   for (let i = 0; i < Math.min(a, d); i++) {
     if (att[i] > def[i]) defLoss++; else attLoss++;
   }
-  const absorbed=Math.min(attLoss,g.temporary[from]||0);
-  g.temporary[from]=(g.temporary[from]||0)-absorbed;
-  g.armies[from] -= attLoss-absorbed;
+  const naval=isNaval(g,from,to);
+  if(naval){const absorbed=Math.min(attLoss,g.naval.temporary);g.naval.temporary-=absorbed;const loss=attLoss-absorbed;g.naval.permanent-=loss;g.armies[from]-=loss;}
+  else {const absorbed=Math.min(attLoss,g.temporary[from]||0);g.temporary[from]=(g.temporary[from]||0)-absorbed;g.armies[from]-=attLoss-absorbed;}
   if(g.fortified[to]){const shield=Math.max(0,Math.min(4,g.armies[to])-(g.damage[to]||0));const absorbed=Math.min(shield,defLoss);g.damage[to]=(g.damage[to]||0)+absorbed;g.armies[to]-=defLoss-absorbed;}else g.armies[to]-=defLoss;
   const res = { from, to, att, def, attLoss, defLoss, conquered: false };
   g.lastRoll = res;
@@ -234,17 +250,18 @@ export function attack(g, from, to, dice = 3) {
     res.conquered = true;
     // Must move in at least as many armies as dice rolled; the dice are "standing" on it.
     if(g.armies[from]===1){const donor=[...reachable(g,from)].find(t=>t!==to&&g.armies[t]>1); if(donor){g.armies[donor]--;g.armies[from]++;}}
-    g.occupy = { from, to, min: Math.min(a, g.armies[from] - 1) };
+    g.occupy = { from, to, min: naval?g.naval.permanent:Math.max(1,Math.min(a,g.armies[from]-1)), max:naval?g.naval.permanent:g.armies[from]-1, naval };
     say(g, `${cur(g).name} took ${T[to].name}`, 'capture');
     if (owned(g, loser).length === 0) eliminate(g, loser);
   }
+  if(naval&&!res.conquered&&g.naval.permanent<=0)g.naval=null;
   return res;
 }
 
 // Attack repeatedly until conquered or the attacker can't continue.
 export function blitz(g, from, to, stopAt = 1) {
   const rolls = [];
-  while (canAttack(g, from, to) && offensiveStrength(g,from) > stopAt) {
+  while (canAttack(g, from, to) && attackStrength(g,from,to) > stopAt) {
     const r = attack(g, from, to, 3);
     rolls.push(r);
     if (r.conquered) break;
@@ -254,10 +271,11 @@ export function blitz(g, from, to, stopAt = 1) {
 
 export function occupy(g, n) {
   if (!g.occupy) return false;
-  const { from, to, min } = g.occupy;
-  n = Math.max(min, Math.min(n, g.armies[from] - 1));
+  const { from, to, min, max, naval } = g.occupy;
+  n = Math.max(min, Math.min(n, max??g.armies[from]-1));
   g.armies[from] -= n;
   g.armies[to] = n;
+  if(naval){g.temporary[to]=(g.temporary[to]||0)+(g.naval?.temporary||0);g.naval=null;}else{g.temporary[to]=(g.temporary[to]||0)+(g.temporary[from]||0);g.temporary[from]=0;}
   g.occupy = null;
   checkWin(g);
   return true;
@@ -283,7 +301,7 @@ function checkWin(g) {
 
 export function endAttack(g) {
   if (g.phase !== 'attack' || g.occupy) return false;
-  g.temporary = {};
+  g.temporary = {};g.naval=null;
   g.phase = 'fortify';
   return true;
 }
@@ -317,7 +335,7 @@ export function endTurn(g) {
   if (!['attack', 'fortify'].includes(g.phase)) return false;
   const p = cur(g);
   if(g.conquered){const card=awardCard(g,g.rand()<0.5?'recruitment':'mobilization');say(g,p.name+' earned a '+card.type+' card','card');}
-  g.temporary = {};
+  g.temporary = {};g.naval=null;
   let next = g.current;
   do { next = (next + 1) % g.players.length; } while (!g.players[next].alive);
   if (next <= g.current) g.turn++;
@@ -335,7 +353,7 @@ export function serialize(g) {
 export function deserialize(json) {
   const g = JSON.parse(json);
   if(g.players.length!==4 || !g.fortified) throw new Error('Old save incompatible');
-  g.truces=[]; for(const p of g.players){if(p.name==='Elizabeth I')p.name='Xerxes';p.cards=p.cards.filter(c=>CARD_TYPES.includes(c.type));p.fortUsed??=Object.keys(g.fortified).some(id=>g.owner[id]===p.id);p.signatureUses??=g.mode==='empires'?4:0;} g.rand = rng(Date.now());
+  g.truces=[]; for(const p of g.players){if(p.name==='Elizabeth I')p.name='Xerxes';p.color=['#688cb1','#b96d68','#759b7d','#c6a552'][p.id];p.cards=p.cards.map(c=>c.type==='grand-offensive'?{...c,type:'naval-expedition'}:c).filter(c=>CARD_TYPES.includes(c.type));p.fortUsed??=Object.keys(g.fortified).some(id=>g.owner[id]===p.id);p.signatureUses??=g.mode==='empires'?4:0;} g.rand = rng(Date.now());
   return g;
 }
 

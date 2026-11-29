@@ -1,6 +1,6 @@
-import { CONTINENTS, TERRITORIES, SEA_ROUTES } from './map-data.js?v=10';
-import * as E from './engine.js?v=10';
-import * as AI from './ai.js?v=10';
+import { CONTINENTS, TERRITORIES, SEA_ROUTES } from './map-data.js?v=11';
+import * as E from './engine.js?v=11';
+import * as AI from './ai.js?v=11';
 
 const COLORS = [
   { name: 'Blue', hex: '#688cb1' }, { name: 'Red', hex: '#b96d68' }, { name: 'Green', hex: '#759b7d' },
@@ -81,6 +81,7 @@ function setViewBox() {
 // Keep army tokens readable on small screens: never smaller than ~16px across on screen.
 let tokenScale = 1;
 function scaleTokens() {
+  if(!vb)return;
   const r = svg.getBoundingClientRect();
   if (!r.width || !r.height) return;
   const unitsPerPx = Math.max(vb.w / r.width, vb.h / r.height);
@@ -102,6 +103,7 @@ function zoomAt(cx, cy, factor) {
   clampView(); setViewBox();
 }
 function clampView() {
+  if(vb.w>=base.w*0.999){vb={...base};return;}
   const mx = base.w * 0.25, my = base.h * 0.25;
   vb.x = Math.min(base.x + base.w - vb.w + mx, Math.max(base.x - mx, vb.x));
   vb.y = Math.min(base.y + base.h - vb.h + my, Math.max(base.y - my, vb.y));
@@ -129,6 +131,7 @@ svg.addEventListener('pointermove', e => {
     return;
   }
   if (!drag) return;
+  if(vb.w>=base.w*0.999){if(Math.hypot(e.clientX-drag.x,e.clientY-drag.y)>=6)drag.moved=true;return;}
   if (!drag.moved && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 6) return;
   drag.moved = true;
   svg.classList.add('dragging');
@@ -152,6 +155,7 @@ function endPointer(e) {
 }
 svg.addEventListener('pointerup', endPointer);
 svg.addEventListener('pointercancel', endPointer);
+svg.addEventListener('lostpointercapture',e=>{pointers.delete(e.pointerId);if(!pointers.size){drag=null;svg.classList.remove('dragging');}});
 svg.addEventListener('pointerleave', hideTip);
 svg.addEventListener('wheel', e => { e.preventDefault(); zoomAt(e.clientX, e.clientY, e.deltaY < 0 ? 1.15 : 1 / 1.15); }, { passive: false });
 const boardRect = () => $('#board').getBoundingClientRect();
@@ -206,6 +210,7 @@ function renderMap() {
     if (reach) { target = reach.has(id); dim = id !== ui.sel && !target; }
     if (g.occupy && g.current === HUMAN) { dim = id !== g.occupy.from && id !== g.occupy.to; }
     if(cardTarget?.kind==='territory'){target=eligibleCardTerritory(cardTarget.card,id);dim=!target;}
+    if(cardTarget?.kind==='naval-target'){target=E.navalTargets(g,cardTarget.opts.territory).includes(id);dim=!target&&id!==cardTarget.opts.territory;}
     if (ui.hoverContinent && !cardTarget) dim = t.continent !== ui.hoverContinent;
     node.classList.toggle('sel', id === ui.sel || id === ui.target || id === ui.fortTo || (aiFocus && (id === aiFocus.from || id === aiFocus.to)));
     node.classList.toggle('target', target && id !== ui.target && id !== ui.fortTo);
@@ -330,7 +335,14 @@ function renderAction() {
     return;
   }
 
-  if(cardTarget){box.innerHTML=`<p class="hint">${cardTarget.kind==='territory'?'Tap a highlighted territory':'Tap a colored opponent row'} to play ${names[E.CARD_TYPES.indexOf(cardTarget.card.type)]}.</p><button class="btn ghost" id="card-target-cancel">Cancel</button>`;$('#card-target-cancel').onclick=cancelCardTarget;return;}
+  if(cardTarget?.kind==='naval-amount'){
+    const max=g.armies[cardTarget.opts.territory]-1;
+    box.innerHTML='<p class="hint">Allocate permanent divisions (+5 temporary)</p><div class="stat-row"><span id="naval-v">'+max+'</span><small> of '+max+'</small></div><input type="range" id="naval-n" min="1" max="'+max+'" value="'+max+'"><div class="row"><button class="btn ghost" id="card-target-cancel">Cancel</button><button class="btn primary" id="naval-next">Choose destination</button></div>';
+    $('#naval-n').oninput=ev=>$('#naval-v').textContent=ev.target.value;
+    $('#card-target-cancel').onclick=cancelCardTarget;
+    $('#naval-next').onclick=()=>{cardTarget.opts.n=Number($('#naval-n').value);cardTarget.kind='naval-target';render();};return;
+  }
+  if(cardTarget){box.innerHTML=`<p class="hint">${cardTarget.kind==='naval-target'?'Tap an enemy coastal destination':cardTarget.kind==='territory'?'Tap a highlighted territory':'Tap a colored opponent row'} to play ${names[E.CARD_TYPES.indexOf(cardTarget.card.type)]}.</p><button class="btn ghost" id="card-target-cancel">Cancel</button>`;$('#card-target-cancel').onclick=cancelCardTarget;return;}
   const res = g.reserve[HUMAN] || 0;
   const amountSeg = `<div class="seg" id="amount">${[1, 5, 'All'].map(v => `<button data-v="${v}" class="${ui.amount === v ? 'on' : ''}">${v === 'All' ? 'All' : '+' + v}</button>`).join('')}</div>`;
 
@@ -358,7 +370,7 @@ function renderAction() {
   }
 
   if (g.phase === 'attack' && g.occupy) {
-    const { from, to, min } = g.occupy, max = g.armies[from] - 1;
+    const { from, to, min } = g.occupy, max = g.occupy.max??g.armies[from]-1;
     if (ui.occN == null || ui.occN < min || ui.occN > max) ui.occN = max;
     box.innerHTML = head + `<p class="hint">You took <b>${E.T[to].name}</b>. Move armies in from ${E.T[from].name}.</p>
       ${rollHTML()}
@@ -382,11 +394,11 @@ function renderAction() {
       body = `<p class="hint">You captured cards and hold 6 or more. Trade down before continuing.</p>
         <div class="row"><button class="btn primary warn" id="cards">Trade cards</button></div>`;
     } else if (ui.sel && ui.target && E.canAttack(g, ui.sel, ui.target)) {
-      const maxD = E.maxAttackDice(g, ui.sel);
+      const maxD = E.maxAttackDice(g, ui.sel,ui.target);
       ui.dice = Math.min(ui.dice, maxD) || maxD;
       const def = g.players[g.owner[ui.target]];
       body = `<div class="matchup">
-          <div class="side-box"><b>${E.T[ui.sel].name}</b><span style="color:${p.color}">${E.offensiveStrength(g,ui.sel)}</span></div>
+          <div class="side-box"><b>${E.T[ui.sel].name}</b><span style="color:${p.color}">${E.attackStrength(g,ui.sel,ui.target)}</span></div>
           <span class="vs">vs</span>
           <div class="side-box"><b>${E.T[ui.target].name}</b><span style="color:${def.color}">${g.armies[ui.target]}</span></div>
         </div>
@@ -468,7 +480,10 @@ const amountNow = () => (ui.amount === 'All' ? Infinity : ui.amount);
 
 function onTerritory(id) {
   if (!myTurn()) return;
-  if(cardTarget){if(cardTarget.kind==='territory'&&eligibleCardTerritory(cardTarget.card,id)) finishCard(cardTarget.card,{...cardTarget.opts,territory:id});else toast('Choose a highlighted target');return;}
+  if(cardTarget){
+    if(cardTarget.kind==='naval-target'&&E.navalTargets(g,cardTarget.opts.territory).includes(id)){const from=cardTarget.opts.territory;if(finishCard(cardTarget.card,{...cardTarget.opts,to:id})&&g.phase==='attack'){ui.sel=from;ui.target=id;render();}}
+    else if(cardTarget.kind==='territory'&&eligibleCardTerritory(cardTarget.card,id)){if(cardTarget.card.type==='naval-expedition'){cardTarget.opts.territory=id;cardTarget.kind='naval-amount';render();}else finishCard(cardTarget.card,{...cardTarget.opts,territory:id});}
+    else toast('Choose a highlighted target');return;}
   const mine = g.owner[id] === HUMAN;
 
   if (g.phase === 'setup') {
@@ -489,11 +504,11 @@ function onTerritory(id) {
 
     if (mine) {
       if (E.offensiveStrength(g,id) < 2) return toast('Need at least 2 offensive divisions');
-      if(!E.canOccupyFrom(g,id)) return toast('Need a spare permanent division to occupy captured territory');
+      if(!E.canOccupyFrom(g,id)&&!(E.navalReady(g)&&g.naval.from===id)) return toast('Need a spare permanent division to occupy captured territory');
       if (!E.canAttackFrom(g,id)) return toast('No enemies next to ' + E.T[id].name);
       ui.sel = ui.sel === id ? null : id; ui.target = null; ui.showRoll = null;
     } else if (ui.sel) {
-      if (!E.T[ui.sel].adj.includes(id)) return toast(`${E.T[id].name} doesn't border ${E.T[ui.sel].name}`);
+      if (!E.T[ui.sel].adj.includes(id)&&!E.isNaval(g,ui.sel,id)) return toast(`${E.T[id].name} doesn't border ${E.T[ui.sel].name}`);
       if(E.truce(g,HUMAN,g.owner[id])) return toast('Diplomacy prevents this attack');
       if (!E.canAttack(g, ui.sel, id)) return toast('Not enough available divisions to attack and occupy');
       ui.target = id; ui.showRoll = null;
@@ -554,10 +569,10 @@ function humanRoll(blitz) {
 
 let picked=null;
 let cardTarget=null;
-function eligibleCardTerritory(c,id){return g.owner[id]===HUMAN && (c.type!=='fortifications'||(!human().fortUsed&&!g.fortified[id]));}
+function eligibleCardTerritory(c,id){if(c.type==='naval-expedition')return E.navalTargets(g,id).length>0;return g.owner[id]===HUMAN && (c.type!=='fortifications'||(!human().fortUsed&&!g.fortified[id]));}
 function cancelCardTarget(){cardTarget=null;render();}
-const names=["Recruitment","Intelligence","Fortifications","Offensive Surge","Mobilization","Espionage","Grand Offensive","Imperial Treasury","Continental Army","Relentless Advance"];
-const descriptions=["Buy up to five permanent divisions for $10 each.","Steal one random card from a random opponent, or automatically block theft.","Once per game: permanently add up to four defensive divisions, at most doubling strength.","Add four temporary offensive divisions this turn.","Unlimited troop movements during Fortify.","Reveal an opponent’s entire hand and choose one card to steal.","Add eight temporary offensive divisions this turn.","Add $50 to your war chest.","Receive five permanent divisions for free.","Earn $10 per captured territory this turn."];
+const names=["Recruitment","Intelligence","Fortifications","Offensive Surge","Mobilization","Espionage","Naval Expedition","Imperial Treasury","Continental Army","Relentless Advance"];
+const descriptions=["Buy up to five permanent divisions for $10 each.","Steal one random card from a random opponent, or automatically block theft.","Once per game: permanently add up to four defensive divisions, at most doubling strength.","Add four temporary offensive divisions this turn.","Unlimited troop movements during Fortify.","Reveal an opponent’s entire hand and choose one card to steal.","Launch a coastal attack with five temporary divisions plus allocated permanent divisions.","Add $50 to your war chest.","Receive five permanent divisions for free.","Earn $10 per captured territory this turn."];
 const artIndex=[1,0,6,7,4,3,null,null,null,null];
 function openCards(){cardTarget=null;picked=null;renderCards();$('#cards-modal').hidden=false;}
 function renderCards(){
@@ -578,7 +593,9 @@ function renderCards(){
     <button class="btn ghost" id="card-back">Back to cards</button>`;
     $('#card-back').onclick=()=>{picked=null;renderCards()};
   }
-  $('#cards-trade').disabled=!c;
+  const reason=c?E.cardUnavailable(g,human(),c):'';
+  $('#cards-trade').disabled=!c||!myTurn()||!!reason;
+  if(reason)$('#cards-sub').textContent=reason;
   $('#cards-trade').textContent=c?.type==='recruitment'?'Recruit · $10 each':'Play card';
 }
 $('#hand').onclick=e=>{const type=e.target.closest('[data-type]')?.dataset.type;if(type){picked=E.playableCards(g,human()).find(c=>c.type===type)?.id;renderCards()}};
@@ -595,9 +612,9 @@ $('#cards-trade').onclick=()=>{
  if(!myTurn()||!E.canUseCards(g)||g.played){$('#cards-sub').textContent='You may play one card during your turn, after completing any occupation.';return;}
  const opts={n:Number($('#card-n')?.value),offer:$('#card-offer')?.value};
  if(c.type==='recruitment'&&(!opts.n||human().cash<10)){$('#cards-sub').textContent='Recruitment requires $10 per division.';return;}
- if(['offensive-surge','grand-offensive'].includes(c.type)&&g.phase==='fortify'){$('#cards-sub').textContent='Offensive Surge must be used before attacks end.';return;}
+ if(['offensive-surge','naval-expedition'].includes(c.type)&&g.phase==='fortify'){$('#cards-sub').textContent='Offensive Surge must be used before attacks end.';return;}
  if(c.type==='fortifications'&&human().fortUsed){$('#cards-sub').textContent='Fortifications may only be used once per game.';return;}
- const kind=['recruitment','fortifications','offensive-surge','grand-offensive','continental-army'].includes(c.type)?'territory':c.type==='espionage'?'opponent':null;
+ const kind=['recruitment','fortifications','offensive-surge','naval-expedition','continental-army'].includes(c.type)?'territory':c.type==='espionage'?'opponent':null;
  if(kind){cardTarget={card:c,opts,kind};ui=freshUI();$('#cards-modal').hidden=true;render();}else finishCard(c,opts);
 };
 $('#players').addEventListener('click',ev=>{
@@ -736,6 +753,7 @@ function start() {
   $('#end-modal').hidden = true;
   Object.keys(prevArmies).forEach(k => delete prevArmies[k]);
   ui = freshUI();
+  g.players.forEach((p,i)=>{p.color=COLORS[i].hex;});
   resetView();
   render();
   if (g.current !== HUMAN || (g.phase === 'setup' && g.reserve[HUMAN] === 0)) {
