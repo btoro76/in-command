@@ -1,5 +1,5 @@
 // In Command rules. Pure state + functions, no DOM, so it can be tested in Node.
-import { CONTINENTS, TERRITORIES } from './map-data.js?v=13';
+import { CONTINENTS, TERRITORIES } from './map-data.js?v=14';
 
 export const T = Object.fromEntries(TERRITORIES.map(t => [t.id, t]));
 export const IDS = TERRITORIES.map(t => t.id);
@@ -7,7 +7,7 @@ export const START_ARMIES = { 2: 40, 3: 35, 4: 30, 5: 25, 6: 20 };
 export const CARD_TYPES = ["recruitment","intelligence","fortifications","offensive-surge","mobilization","espionage","naval-expedition","imperial-treasury","continental-army","relentless-advance"];
 export const CARD_WEIGHTS = [0,24,12,12,24,12,4,4,4,4];
 export const SIGNATURES=['naval-expedition','imperial-treasury','continental-army','relentless-advance'];
-export const playableCards=(g,p)=>[...p.cards,...(g.mode==='empires'&&p.signatureUses>0?[{id:'signature-'+p.id,type:SIGNATURES[p.id],signature:true}]:[])];
+export const playableCards=(g,p)=>[...p.cards,...(g.mode==='empires'&&p.signatureUses>0?[{id:'signature-'+p.id,type:({'Napoleon':'naval-expedition','Washington':'continental-army','Xerxes':'imperial-treasury','Genghis Khan':'relentless-advance'}[p.name]??SIGNATURES[p.id]),signature:true}]:[])];
 
 export function rng(seed = Date.now()) {
   let s = seed >>> 0 || 1;
@@ -47,7 +47,8 @@ export function newGame({ players, seed = Date.now(), mode = 'classic' }) {
 
   // Deal territories round-robin, one army each.
   if(g.mode === 'empires') {
-    EMPIRES.forEach((empire,pid)=>empire.territories.forEach(id=>{g.owner[id]=pid;g.armies[id]=1;}));
+    const regions={'Napoleon':0,'Xerxes':1,'Washington':2,'Genghis Khan':3};
+    g.players.forEach(p=>EMPIRES[regions[p.name]??p.id].territories.forEach(id=>{g.owner[id]=p.id;g.armies[id]=1;}));
   } else {
     const order = shuffle([...IDS], rand);
     order.forEach((id, i) => { const pid = i % players.length; g.owner[id] = pid; g.armies[id] = 1; });
