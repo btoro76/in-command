@@ -1,6 +1,6 @@
-import { CONTINENTS, TERRITORIES, SEA_ROUTES } from './map-data.js?v=14';
-import * as E from './engine.js?v=14';
-import * as AI from './ai.js?v=14';
+import { CONTINENTS, TERRITORIES, SEA_ROUTES } from './map-data.js?v=15';
+import * as E from './engine.js?v=15';
+import * as AI from './ai.js?v=15';
 
 const COLORS = [
   { name: 'Blue', hex: '#688cb1' }, { name: 'Red', hex: '#b96d68' }, { name: 'Green', hex: '#759b7d' },
@@ -298,9 +298,9 @@ function renderPhases() {
 
 function renderPlayers() {
   $('#players').innerHTML = g.players.map(p => {
-    return `<li data-pid="${p.id}" style="${cardTarget?.kind==='opponent'&&p.alive&&p.id!==HUMAN?'outline:1px solid '+p.color+';cursor:pointer':''}" class="${p.id===g.current?'now':''} ${p.alive?'':'out'}"><span class="pname"><i class="dot" style="background:${p.color}"></i>${esc(p.name)}</span><span>${E.owned(g,p.id).length}</span><span>${E.armiesOf(g,p.id)}</span><span>${p.cards.length}</span><span>$${p.cash}</span></li>`;
+    return `<li data-pid="${p.id}" style="${cardTarget?.kind==='opponent'&&p.alive&&p.id!==HUMAN?'outline:1px solid '+p.color+';cursor:pointer':''}" class="${p.id===g.current?'now':''} ${p.alive?'':'out'}"><span class="pname"><i class="dot" style="background:${p.color}"></i>${esc(p.name)}</span><span>${E.owned(g,p.id).length}</span><span>${E.armiesOf(g,p.id)}</span><span>${E.cardCount(g,p)}</span><span>$${p.cash}</span></li>`;
   }).join('');
-  $('#hand-open').textContent='Cards '+human().cards.length;
+  $('#hand-open').textContent='Cards '+E.cardCount(g,human());
   $('#buy-card').disabled=!myTurn()||!E.canUseCards(g)||g.bought||human().cash<10;
 
 }
@@ -577,7 +577,7 @@ const artIndex=[1,0,6,7,4,3,null,null,null,null];
 function openCards(){cardTarget=null;picked=null;renderCards();$('#cards-modal').hidden=false;}
 function renderCards(){
   const hand=E.playableCards(g,human());
-  $('#cards-sub').textContent='War chest $'+human().cash+(g.played?' · Card used this turn':' · One card per turn');
+  $('#cards-sub').textContent='War chest $'+human().cash+(' · '+E.cardsPlayed(g)+'/'+E.cardLimit(g)+' cards played this turn');
   $('#hand').innerHTML=E.CARD_TYPES.map((type,i)=>{
     const n=hand.filter(c=>c.type===type&&!c.signature).length+(hand.some(c=>c.type===type&&c.signature)?human().signatureUses:0);
     return `<button class="preview-card" data-type="${type}" ${n?'':'disabled'}>${artIndex[i]===null?`<div class="rare-card-art"><b>RARE</b><strong>${names[i]}</strong></div>`:`<img src="assets/preview-${artIndex[i]}.webp" alt="${names[i]}">`}<span>${n}</span></button>`;
@@ -609,7 +609,7 @@ function finishCard(c,opts){
 }
 $('#cards-trade').onclick=()=>{
  const c=E.playableCards(g,human()).find(x=>x.id===picked);if(!c)return;
- if(!myTurn()||!E.canUseCards(g)||g.played){$('#cards-sub').textContent='You may play one card during your turn, after completing any occupation.';return;}
+ if(!myTurn()||!E.canUseCards(g)||E.cardsPlayed(g)>=E.cardLimit(g)){$('#cards-sub').textContent='Play up to '+E.cardLimit(g)+' cards during your turn, after completing any occupation.';return;}
  const opts={n:Number($('#card-n')?.value),offer:$('#card-offer')?.value};
  if(c.type==='recruitment'&&(!opts.n||human().cash<10)){$('#cards-sub').textContent='Recruitment requires $10 per division.';return;}
  if(['offensive-surge','naval-expedition'].includes(c.type)&&g.phase==='fortify'){$('#cards-sub').textContent='Offensive Surge must be used before attacks end.';return;}

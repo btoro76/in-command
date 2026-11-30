@@ -22,7 +22,7 @@ It's hosted on GitHub Pages from the `master` branch. The game autosaves in the 
 ## Rules
 
 Four fixed commanders. Each starts with $100. Capturing a territory earns $5.
-Earn one Recruitment or Mobilization card per turn in which you conquer at least one territory. Buy one random strategic card per turn for $10 (Recruitment cannot be purchased). Activate one card per turn for free, except Recruitment at $10 per division. Intelligence automatically blocks card theft at no cost. No escalating exchanges or passive income.
+Earn one Recruitment or Mobilization card per turn in which you conquer at least one territory. Buy one random strategic card per turn for $10 (Recruitment cannot be purchased). Activate one card per turn in Classic or two in Empires for free, except Recruitment at $10 per division. Intelligence automatically blocks card theft at no cost. No escalating exchanges or passive income.
 
 The original board and connections are unchanged. Reinforce, attack and fortify phases remain. Install from the browser for immersive fullscreen and offline play.
 
@@ -44,6 +44,6 @@ Originally forked from [rzencoder/risk](https://github.com/rzencoder/risk).
 
 ## Card categories
 
-Common (24% each): Intelligence, Mobilization. Uncommon (12% each): Fortifications, Offensive Surge, Espionage. Rare (4% each): Naval Expedition, Imperial Treasury, Continental Army, Relentless Advance. Recruitment is earned only. Empires commanders have four uses of their signature rare ability, subject to one activation per turn. Fortifications are limited to one placement per player per game and four extra defensive divisions. Offensive Surge adds four temporary divisions. Espionage reveals a hand and steals one chosen card. Diplomacy and Treaty are removed.
+Common (24% each): Intelligence, Mobilization. Uncommon (12% each): Fortifications, Offensive Surge, Espionage. Rare (4% each): Naval Expedition, Imperial Treasury, Continental Army, Relentless Advance. Recruitment is earned only. Empires commanders have four uses of their signature rare ability, included in the displayed card count and subject to the two-card-per-turn limit. Signature uses cannot be stolen or transferred. Fortifications are limited to one placement per player per game and four extra defensive divisions. Offensive Surge adds four temporary divisions. Espionage reveals a hand and steals one chosen card. Diplomacy and Treaty are removed.
 
 Naval Expedition: choose an owned coastal territory and enemy coastal destination, allocate spare permanent divisions and receive five temporary divisions. Surviving temporary divisions advance on capture and expire before Fortify. Empires starts use adjusted connected regions.

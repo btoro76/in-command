@@ -1,5 +1,5 @@
 // In Command rules. Pure state + functions, no DOM, so it can be tested in Node.
-import { CONTINENTS, TERRITORIES } from './map-data.js?v=14';
+import { CONTINENTS, TERRITORIES } from './map-data.js?v=15';
 
 export const T = Object.fromEntries(TERRITORIES.map(t => [t.id, t]));
 export const IDS = TERRITORIES.map(t => t.id);
@@ -113,7 +113,7 @@ function beginGame(g) {
 export function startTurn(g) {
   const p = cur(g);
   g.phase = 'reinforce';
-  g.bought = false; g.played = false; g.doubleCash=false; g.naval=null; g.extraMove = false; g.temporary = {};
+  g.bought = false; g.played = 0; g.doubleCash=false; g.naval=null; g.extraMove = false; g.temporary = {};
   g.truces = []; g.damage={};
   g.conquered = false;
   g.occupy = null;
@@ -160,12 +160,18 @@ export const truce = (g,a,b) => g.truces.some(t => (t.initiator===a && t.other==
 // Board-game coastal territories, not extra permanent adjacency.
 export const COASTAL = new Set(IDS.filter(id=>!['alberta','ontario','afghanistan','ural','mongolia','irkutsk','congo'].includes(id)));
 export function navalTargets(g,from){return COASTAL.has(from)&&g.owner[from]===g.current&&g.armies[from]>1?IDS.filter(to=>COASTAL.has(to)&&g.owner[to]!==g.current):[];}
+export const cardLimit=g=>g.mode==='empires'?2:1;
+export const cardsPlayed=g=>Number(g.played||0);
+export const cardCount=(g,p)=>p.cards.length+(g.mode==='empires'&&p.alive?(p.signatureUses||0):0);
 export function cardUnavailable(g,p,c){
  if(g.current!==p.id||!canUseCards(g))return 'Available during your turn after occupation.';
- if(g.played)return 'Card already used this turn.';
+ if(cardsPlayed(g)>=cardLimit(g))return 'Card limit reached this turn.';
  if(c.type==='recruitment'&&p.cash<10)return 'Recruitment costs $10 per division.';
  if(c.type==='fortifications'&&p.fortUsed)return 'Fortifications already used this game.';
  if(['offensive-surge','naval-expedition'].includes(c.type)&&g.phase==='fortify')return 'Use before ending attacks.';
+ if(c.type==='naval-expedition'&&g.naval)return 'A naval expedition is already active.';
+ if(c.type==='mobilization'&&g.extraMove)return 'Mobilization is already active.';
+ if(c.type==='relentless-advance'&&g.doubleCash)return 'Relentless Advance is already active.';
  if(c.type==='naval-expedition'&&!owned(g,p.id).some(id=>navalTargets(g,id).length))return 'Need a coastal territory with spare divisions.';
  if(c.type==='espionage'&&!g.players.some(x=>x.alive&&x.id!==p.id&&x.cards.length))return 'No opponent has cards.';
  return '';
@@ -185,7 +191,7 @@ export function playCard(g,id,opts={}) {
   if(c.type==='continental-army'&&!own)return false;
   if(c.type==='espionage'&&(!validTarget||!target.cards.some(x=>x.id===opts.steal)))return false;
   const opponents=g.players.filter(x=>x.alive&&x.id!==p.id);
-  p.cash-=cost; if(c.signature)p.signatureUses--;else p.cards=p.cards.filter(x=>x.id!==id);g.played=true;
+  p.cash-=cost; if(c.signature)p.signatureUses--;else p.cards=p.cards.filter(x=>x.id!==id);g.played=cardsPlayed(g)+1;
   const steal=(victim,chosen)=>{
     const intel=victim.cards.find(x=>x.type==='intelligence');
     if(intel){victim.cards=victim.cards.filter(x=>x.id!==intel.id);say(g,victim.name+' blocked card theft','card');return;}
@@ -354,7 +360,7 @@ export function serialize(g) {
 export function deserialize(json) {
   const g = JSON.parse(json);
   if(g.players.length!==4 || !g.fortified) throw new Error('Old save incompatible');
-  g.truces=[]; for(const p of g.players){if(p.name==='Elizabeth I')p.name='Xerxes';p.color=['#688cb1','#b96d68','#759b7d','#c6a552'][p.id];p.cards=p.cards.map(c=>c.type==='grand-offensive'?{...c,type:'naval-expedition'}:c).filter(c=>CARD_TYPES.includes(c.type));p.fortUsed??=Object.keys(g.fortified).some(id=>g.owner[id]===p.id);p.signatureUses??=g.mode==='empires'?4:0;} g.rand = rng(Date.now());
+  g.played=cardsPlayed(g); g.truces=[]; for(const p of g.players){if(p.name==='Elizabeth I')p.name='Xerxes';p.color=['#688cb1','#b96d68','#759b7d','#c6a552'][p.id];p.cards=p.cards.map(c=>c.type==='grand-offensive'?{...c,type:'naval-expedition'}:c).filter(c=>CARD_TYPES.includes(c.type));p.fortUsed??=Object.keys(g.fortified).some(id=>g.owner[id]===p.id);p.signatureUses??=g.mode==='empires'?4:0;} g.rand = rng(Date.now());
   return g;
 }
 

@@ -1,7 +1,7 @@
 // Computer opponents. nextAction() returns one step at a time so the UI can animate it;
 // playAITurn() runs a whole turn instantly (used by tests and the fast-forward).
-import { CONTINENTS } from './map-data.js?v=14';
-import * as E from './engine.js?v=14';
+import { CONTINENTS } from './map-data.js?v=15';
+import * as E from './engine.js?v=15';
 
 const enemyAdj = (g, id) => E.T[id].adj.filter(n => g.owner[n] !== g.owner[id]);
 const enemyPressure = (g, id) => enemyAdj(g, id).reduce((s, n) => s + g.armies[n], 0);
@@ -94,9 +94,13 @@ export function nextAction(g) {
       return g.reserve[pid] > 0 ? { type: 'setupAll' } : { type: 'endSetupPass' };
     case 'reinforce': {
       if(!p.human && !g.bought && p.cash>=10) return {type:'buyCard'};
-      if(!p.human && !g.played){
+      if(!p.human && E.cardsPlayed(g)<E.cardLimit(g)){
         const own=placementScores(g,pid).map(x=>x.id), target=g.players.filter(x=>x.alive&&x.id!==pid).sort((a,b)=>b.cards.length-a.cards.length)[0];
         for(const c of E.playableCards(g,p)){
+          if(E.cardUnavailable(g,p,c))continue;
+          if(c.type==='naval-expedition'&&g.naval)continue;
+          if(c.type==='mobilization'&&g.extraMove)continue;
+          if(c.type==='relentless-advance'&&g.doubleCash)continue;
           let opts=null;
           if(c.type==='recruitment'&&own.length&&p.cash>=10)opts={territory:own[0],n:Math.min(5,Math.floor(p.cash/10))};
           if(c.type==='fortifications'&&!p.fortUsed){const t=own.find(id=>!g.fortified[id]);if(t)opts={territory:t};}
