@@ -9,7 +9,7 @@
   <meta name="description" content="Conquer territories, build your war chest and play your cards wisely.">
   <link rel="manifest" href="manifest.json">
   <link rel="icon" type="image/png" href="assets/icon-192.png">
-  <link rel="stylesheet" href="css/style.css?v=15">
+  <link rel="stylesheet" href="css/style.css?v=16">
 </head>
 <body>
   <header class="topbar">
@@ -88,16 +88,39 @@
   </div>
 
   <div class="overlay" id="rules-modal" hidden>
-    <div class="modal rules">
-      <h2>How to play</h2>
-      <p>Conquer every territory. Classic starts with randomly distributed territories; Empires starts with four connected regional holdings of 10–11 territories. Both modes use the same army placement and turn rules. Each turn has three phases.</p>
+    <div class="modal rules" role="dialog" aria-labelledby="rules-title">
+      <h2 id="rules-title">How to Play</h2>
+      <p>Conquer all 42 territories. Four commanders compete for control through armies, cash and strategic cards.</p>
+      <h3>Choose a game mode</h3>
+      <p><b>Classic:</b> Play as Napoleon (blue). Territories are distributed randomly. Play one card per turn.</p>
+      <p><b>Empires:</b> Play as Washington (blue), starting in the Americas. Xerxes (red) holds Africa and the Middle East, Napoleon (green) holds Europe, and Genghis Khan (ochre) holds Asia and Australia. Play up to two cards per turn. Each commander starts with four uses of their own signature card.</p>
+      <p>Everyone starts with 30 divisions and $100. Place your remaining starting divisions on owned territories or use Auto-place. The first commander is randomly chosen.</p>
       <h3>1 · Reinforce</h3>
-      <p>You get one army for every three territories (minimum 3), plus a bonus for each continent you hold completely: Asia 7, North America 5, Europe 5, Africa 3, South America 2, Australia 2. Tap your territories to place them.</p>
-      <p>Start with $100. Capturing a territory earns $5. Earn one Recruitment or Mobilization card each turn you capture a territory. Buy one random strategic card per turn for $10. Play one card per turn in Classic, or two in Empires, for free. Remaining signature uses count as cards but cannot be stolen. Recruitment costs $10 per division. Intelligence can automatically block theft for free.</p>
+      <p>Receive one division per three territories (rounded down, minimum three), plus bonuses for complete continents: Asia +7, North America +5, Europe +5, Africa +3, South America +2 and Australia +2. Tap owned territories to place divisions, then begin attacks.</p>
       <h3>2 · Attack</h3>
-      <p>Attack an adjacent enemy (or use Naval Expedition for a coastal crossing) from a territory with at least 2 armies. You roll up to 3 dice (one fewer than your armies), the defender up to 2. Highest dice are compared in pairs; the defender wins ties. Take the territory and you must move in at least as many armies as dice you rolled. Eliminate a player and you take their cards.</p>
+      <p>Select an owned territory, then a highlighted enemy connected by the board's routes. Roll up to three attack dice and two defense dice; compare highest pairs. Defenders win ties. Blitz repeats rolls until the target falls or the attack can no longer continue. You may attack repeatedly during this phase.</p>
+      <p>After a conquest, move permanent divisions into the territory, leaving at least one behind. Surviving temporary offensive divisions advance with the attack. Normally a spare permanent division is needed to occupy a conquest; a surviving naval division may become a permanent garrison if none is available. Eliminate a commander to collect their transferable cards.</p>
       <h3>3 · Fortify</h3>
-      <p>Move armies once from one territory to another through a chain of territories you own, always leaving one behind. Then your turn ends, unless Mobilization allows unlimited moves.</p>
+      <p>Move divisions once between territories connected through your own holdings, leaving at least one division behind. This ends your turn unless Mobilization is active, in which case you may move repeatedly and choose End turn. Temporary offensive divisions expire when attacks end.</p>
+      <h3>War chest &amp; cards</h3>
+      <p>Earn $5 for each territory captured. There is no passive cash income. Capture at least one territory during your turn to earn one free card at its end: Recruitment or Mobilization, each with a 50% chance. Multiple captures still earn just one card.</p>
+      <p>Buy one random strategic card per turn for $10. Recruitment cannot be purchased. Cards are free to play except Recruitment, which costs $10 per division. Classic permits one voluntary activation per turn; Empires permits two. Automatic counterintelligence is free and does not count against the limit.</p>
+      <p>Open Cards, select a card and tap Play. For territory or opponent effects, choose the highlighted map territory or colored commander row. Cards may be used during your turn after completing any pending occupation; offensive cards must be used before Fortify. Remaining signature uses count in the card total but cannot be stolen or transferred.</p>
+      <h3>Earned only</h3>
+      <p><b>Recruitment:</b> Buy 1–5 permanent divisions for $10 each and place them on an owned territory.</p>
+      <h3>Common · 24% each when purchased</h3>
+      <p><b>Intelligence:</b> Steal one random card from a random opponent. When held, automatically blocks card theft and is consumed.</p>
+      <p><b>Mobilization:</b> Unlimited legal troop movements during the current Fortify phase.</p>
+      <h3>Uncommon · 12% each</h3>
+      <p><b>Fortifications:</b> Once per player per game, permanently fortify one owned territory. Doubles defensive strength up to four additional divisions; no offensive bonus. Hidden from opponents, immovable, and destroyed when captured.</p>
+      <p><b>Offensive Surge:</b> Add four temporary offensive divisions to one owned territory. Survivors advance on conquest and expire before Fortify.</p>
+      <p><b>Espionage:</b> Reveal a selected opponent's hand and choose one card to steal. Intelligence can block the theft.</p>
+      <h3>Rare · 4% each</h3>
+      <p><b>Naval Expedition — Napoleon:</b> Choose an owned coastal territory, allocate spare permanent divisions and select an enemy coastal destination. Five temporary divisions join the expedition. Survivors advance after conquest; one may become a permanent garrison if needed.</p>
+      <p><b>Imperial Treasury — Xerxes:</b> Add $50 to your war chest.</p>
+      <p><b>Continental Army — Washington:</b> Place five free permanent divisions on one owned territory.</p>
+      <p><b>Relentless Advance — Genghis Khan:</b> Earn $10 instead of $5 for each territory captured after activation during this turn.</p>
+      <p>Rare cards can be purchased in either mode. In Empires, each commander also has four guaranteed activations of their own signature card, subject to the two-card limit.</p>
       <div class="row"><button class="btn primary" id="rules-close">Got it</button></div>
     </div>
   </div>
@@ -110,7 +133,7 @@
     </div>
   </div>
 
-  <script type="module" src="js/main.js?v=15"></script>
+  <script type="module" src="js/main.js?v=16"></script>
   <script>if("serviceWorker" in navigator) navigator.serviceWorker.register("./sw.js").catch(console.warn);</script>
 </body>
 </html>

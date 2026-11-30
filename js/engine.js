@@ -1,5 +1,5 @@
 // In Command rules. Pure state + functions, no DOM, so it can be tested in Node.
-import { CONTINENTS, TERRITORIES } from './map-data.js?v=15';
+import { CONTINENTS, TERRITORIES } from './map-data.js?v=16';
 
 export const T = Object.fromEntries(TERRITORIES.map(t => [t.id, t]));
 export const IDS = TERRITORIES.map(t => t.id);
@@ -113,7 +113,7 @@ function beginGame(g) {
 export function startTurn(g) {
   const p = cur(g);
   g.phase = 'reinforce';
-  g.bought = false; g.played = 0; g.doubleCash=false; g.naval=null; g.extraMove = false; g.temporary = {};
+  g.bought = false; g.played = 0; g.doubleCash=false; g.naval=null; g.navalSurvivors={}; g.extraMove = false; g.temporary = {};
   g.truces = []; g.damage={};
   g.conquered = false;
   g.occupy = null;
@@ -221,7 +221,7 @@ export const defenseStrength=(g,id)=>g.fortified[id]?g.armies[id]+Math.max(0,Mat
 
 // ---------- Attack ----------
 
-export function canOccupyFrom(g,id){return g.armies[id]>1 || [...reachable(g,id)].some(t=>g.armies[t]>1);}
+export function canOccupyFrom(g,id){return g.armies[id]>1 || [...reachable(g,id)].some(t=>g.armies[t]>1) || (g.navalSurvivors?.[id]||0)>0;}
 export function canAttackFrom(g, id) {
   return g.owner[id]===g.current && ((navalReady(g)&&g.naval.from===id)|| (g.armies[id]+(g.temporary[id]||0)>=2&&canOccupyFrom(g,id)&&T[id].adj.some(n=>g.owner[n]!==g.current)));
 }
@@ -245,7 +245,7 @@ export function attack(g, from, to, dice = 3) {
   }
   const naval=isNaval(g,from,to);
   if(naval){const absorbed=Math.min(attLoss,g.naval.temporary);g.naval.temporary-=absorbed;const loss=attLoss-absorbed;g.naval.permanent-=loss;g.armies[from]-=loss;}
-  else {const absorbed=Math.min(attLoss,g.temporary[from]||0);g.temporary[from]=(g.temporary[from]||0)-absorbed;g.armies[from]-=attLoss-absorbed;}
+  else {const absorbed=Math.min(attLoss,g.temporary[from]||0);const ordinary=Math.max(0,(g.temporary[from]||0)-(g.navalSurvivors?.[from]||0));g.navalSurvivors??={};g.navalSurvivors[from]=Math.max(0,(g.navalSurvivors[from]||0)-Math.max(0,absorbed-ordinary));g.temporary[from]=(g.temporary[from]||0)-absorbed;g.armies[from]-=attLoss-absorbed;}
   if(g.fortified[to]){const shield=Math.max(0,Math.min(4,g.armies[to])-(g.damage[to]||0));const absorbed=Math.min(shield,defLoss);g.damage[to]=(g.damage[to]||0)+absorbed;g.armies[to]-=defLoss-absorbed;}else g.armies[to]-=defLoss;
   const res = { from, to, att, def, attLoss, defLoss, conquered: false };
   g.lastRoll = res;
@@ -256,7 +256,7 @@ export function attack(g, from, to, dice = 3) {
     g.conquered = true;
     res.conquered = true;
     // Must move in at least as many armies as dice rolled; the dice are "standing" on it.
-    if(g.armies[from]===1){const donor=[...reachable(g,from)].find(t=>t!==to&&g.armies[t]>1); if(donor){g.armies[donor]--;g.armies[from]++;}}
+    if(g.armies[from]===1&&!naval){const donor=[...reachable(g,from)].find(t=>t!==to&&g.armies[t]>1); if(donor){g.armies[donor]--;g.armies[from]++;}else if((g.navalSurvivors?.[from]||0)>0){g.navalSurvivors[from]--;g.temporary[from]--;g.armies[from]++;}}
     g.occupy = { from, to, min: naval?g.naval.permanent:Math.max(1,Math.min(a,g.armies[from]-1)), max:naval?g.naval.permanent:g.armies[from]-1, naval };
     say(g, `${cur(g).name} took ${T[to].name}`, 'capture');
     if (owned(g, loser).length === 0) eliminate(g, loser);
@@ -282,7 +282,7 @@ export function occupy(g, n) {
   n = Math.max(min, Math.min(n, max??g.armies[from]-1));
   g.armies[from] -= n;
   g.armies[to] = n;
-  if(naval){g.temporary[to]=(g.temporary[to]||0)+(g.naval?.temporary||0);g.naval=null;}else{g.temporary[to]=(g.temporary[to]||0)+(g.temporary[from]||0);g.temporary[from]=0;}
+  g.navalSurvivors??={};if(naval){g.temporary[to]=(g.temporary[to]||0)+(g.naval?.temporary||0);g.navalSurvivors[to]=(g.navalSurvivors[to]||0)+(g.naval?.temporary||0);g.naval=null;}else{g.temporary[to]=(g.temporary[to]||0)+(g.temporary[from]||0);g.navalSurvivors[to]=(g.navalSurvivors[to]||0)+(g.navalSurvivors[from]||0);g.navalSurvivors[from]=0;g.temporary[from]=0;}
   g.occupy = null;
   checkWin(g);
   return true;
@@ -308,7 +308,7 @@ function checkWin(g) {
 
 export function endAttack(g) {
   if (g.phase !== 'attack' || g.occupy) return false;
-  g.temporary = {};g.naval=null;
+  g.temporary = {};g.naval=null;g.navalSurvivors={};
   g.phase = 'fortify';
   return true;
 }
@@ -342,7 +342,7 @@ export function endTurn(g) {
   if (!['attack', 'fortify'].includes(g.phase)) return false;
   const p = cur(g);
   if(g.conquered){const card=awardCard(g,g.rand()<0.5?'recruitment':'mobilization');say(g,p.name+' earned a '+card.type+' card','card');}
-  g.temporary = {};g.naval=null;
+  g.temporary = {};g.naval=null;g.navalSurvivors={};
   let next = g.current;
   do { next = (next + 1) % g.players.length; } while (!g.players[next].alive);
   if (next <= g.current) g.turn++;
@@ -360,7 +360,7 @@ export function serialize(g) {
 export function deserialize(json) {
   const g = JSON.parse(json);
   if(g.players.length!==4 || !g.fortified) throw new Error('Old save incompatible');
-  g.played=cardsPlayed(g); g.truces=[]; for(const p of g.players){if(p.name==='Elizabeth I')p.name='Xerxes';p.color=['#688cb1','#b96d68','#759b7d','#c6a552'][p.id];p.cards=p.cards.map(c=>c.type==='grand-offensive'?{...c,type:'naval-expedition'}:c).filter(c=>CARD_TYPES.includes(c.type));p.fortUsed??=Object.keys(g.fortified).some(id=>g.owner[id]===p.id);p.signatureUses??=g.mode==='empires'?4:0;} g.rand = rng(Date.now());
+  g.played=cardsPlayed(g); if(!g.navalSurvivors){g.navalSurvivors={};const recent=[];for(let i=g.log.length-1;i>=0;i--){if(g.log[i].kind==='turn')break;recent.push(g.log[i].text);}if(recent.includes(cur(g).name+' played naval-expedition')&&!recent.includes(cur(g).name+' played offensive-surge')){for(const id of owned(g,g.current))g.navalSurvivors[id]=g.temporary[id]||0;}} g.truces=[]; for(const p of g.players){if(p.name==='Elizabeth I')p.name='Xerxes';p.color=['#688cb1','#b96d68','#759b7d','#c6a552'][p.id];p.cards=p.cards.map(c=>c.type==='grand-offensive'?{...c,type:'naval-expedition'}:c).filter(c=>CARD_TYPES.includes(c.type));p.fortUsed??=Object.keys(g.fortified).some(id=>g.owner[id]===p.id);p.signatureUses??=g.mode==='empires'?4:0;} g.rand = rng(Date.now());
   return g;
 }
 

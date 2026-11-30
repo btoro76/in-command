@@ -1,6 +1,6 @@
-import { CONTINENTS, TERRITORIES, SEA_ROUTES } from './map-data.js?v=15';
-import * as E from './engine.js?v=15';
-import * as AI from './ai.js?v=15';
+import { CONTINENTS, TERRITORIES, SEA_ROUTES } from './map-data.js?v=16';
+import * as E from './engine.js?v=16';
+import * as AI from './ai.js?v=16';
 
 const COLORS = [
   { name: 'Blue', hex: '#688cb1' }, { name: 'Red', hex: '#b96d68' }, { name: 'Green', hex: '#759b7d' },
@@ -572,7 +572,7 @@ let cardTarget=null;
 function eligibleCardTerritory(c,id){if(c.type==='naval-expedition')return E.navalTargets(g,id).length>0;return g.owner[id]===HUMAN && (c.type!=='fortifications'||(!human().fortUsed&&!g.fortified[id]));}
 function cancelCardTarget(){cardTarget=null;render();}
 const names=["Recruitment","Intelligence","Fortifications","Offensive Surge","Mobilization","Espionage","Naval Expedition","Imperial Treasury","Continental Army","Relentless Advance"];
-const descriptions=["Buy up to five permanent divisions for $10 each.","Steal one random card from a random opponent, or automatically block theft.","Once per game: permanently add up to four defensive divisions, at most doubling strength.","Add four temporary offensive divisions this turn.","Unlimited troop movements during Fortify.","Reveal an opponent’s entire hand and choose one card to steal.","Launch a coastal attack with five temporary divisions plus allocated permanent divisions.","Add $50 to your war chest.","Receive five permanent divisions for free.","Earn $10 per captured territory this turn."];
+const descriptions=["Buy up to five permanent divisions for $10 each.","Steal one random card from a random opponent, or automatically block theft.","Once per game: permanently add up to four defensive divisions, at most doubling strength.","Add four temporary offensive divisions this turn.","Unlimited troop movements during Fortify.","Reveal an opponent’s entire hand and choose one card to steal.","Launch a coastal attack with five temporary divisions plus allocated permanent divisions. Survivors advance; one can become a permanent garrison if needed.","Add $50 to your war chest.","Receive five permanent divisions for free.","Earn $10 per captured territory this turn."];
 const artIndex=[1,0,6,7,4,3,null,null,null,null];
 function openCards(){cardTarget=null;picked=null;renderCards();$('#cards-modal').hidden=false;}
 function renderCards(){
