@@ -373,3 +373,39 @@ legend { color: var(--muted); font-size: 12px; font-weight: 600; padding: 0; mar
 
 /* Keep the initial fitted map and compact action area stable through rerenders. */
 @media(max-width:900px){.layout{width:100%;min-width:0}.board{flex:0 0 auto;width:100%;height:calc(100vw / var(--map-ar,1.45));aspect-ratio:auto;max-height:none}.board #map{position:absolute;inset:0;width:100%;height:100%}.side{min-width:0}.action-card{justify-content:flex-start;flex:0 1 auto;min-height:0;overflow:auto}.card-strip,.status{flex-shrink:0}.status{margin-top:0}.side{justify-content:flex-start}.topbar{flex-shrink:0}}
+
+/* Mobile gesture-safe controls. The board retains its full width and original aspect ratio. */
+@media (max-width:900px), (pointer:coarse) {
+  :root {
+    --gesture-left: max(24px, env(safe-area-inset-left, 0px));
+    --gesture-right: max(24px, env(safe-area-inset-right, 0px));
+    --gesture-top: max(env(safe-area-inset-top, 0px), 12px);
+    --gesture-bottom: max(24px, env(safe-area-inset-bottom, 0px));
+  }
+  body { padding-top:var(--gesture-top); padding-bottom:var(--gesture-bottom); overscroll-behavior:none; }
+  .topbar { position:relative; top:auto; padding:4px var(--gesture-right) 4px var(--gesture-left); min-width:0; flex-wrap:nowrap; gap:3px; }
+  .topbar .brand { font-size:10px; letter-spacing:0; }
+  .topbar .phases li { padding:4px 3px; font-size:9px; }
+  .topbar .top-actions { flex:none; }
+  .action-card, .card-strip, .status { padding-left:var(--gesture-left); padding-right:var(--gesture-right); }
+  .side { padding-bottom:0; }
+  .action-card { flex:0 1 auto; min-height:0; }
+  .action-card > * { flex-shrink:0; }
+  .action-card input[type=range], .modal input[type=range] {
+    display:block; box-sizing:border-box; width:calc(100% - 16px); max-width:100%; min-width:0;
+    margin:4px 8px; min-height:34px; touch-action:pan-y; align-self:center;
+  }
+  .map-tools { left:var(--gesture-left); right:auto; }
+  .overlay { padding:var(--gesture-top) var(--gesture-right) var(--gesture-bottom) var(--gesture-left); }
+  .modal { max-height:100%; min-width:0; }
+  #setup { padding:0; }
+  #setup .setup { padding-top:var(--gesture-top); padding-left:var(--gesture-left); padding-right:var(--gesture-right); padding-bottom:var(--gesture-bottom); }
+  .continent-details[open] { bottom:var(--gesture-bottom); padding-left:var(--gesture-left); padding-right:var(--gesture-right); }
+  .table-head,.players li { grid-template-columns:minmax(86px,1fr) repeat(4,minmax(27px,.48fr)); gap:3px; }
+  .players .pname { font-size:11px; }
+  .table-head { font-size:9px; }
+}
+@media (display-mode:fullscreen), (display-mode:standalone) {
+  :root { --gesture-top:max(5dvh, env(safe-area-inset-top, 0px)); --gesture-bottom:max(3dvh, 24px, env(safe-area-inset-bottom, 0px)); }
+}
+#exit-modal { z-index:30; }

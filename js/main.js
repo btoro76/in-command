@@ -364,7 +364,7 @@ function renderAction() {
       </div>`;
     bindAmount();
     if ($('#auto')) $('#auto').onclick = autoReinforce;
-    if ($('#go-attack')) $('#go-attack').onclick = () => { E.endReinforce(g); ui = { ...freshUI(), amount: ui.amount }; render(); };
+    if ($('#go-attack')) $('#go-attack').onclick = () => { E.endReinforce(g); ui = { ...freshUI(), amount: ui.amount }; save(); render(); };
 
     return;
   }
@@ -418,7 +418,7 @@ function renderAction() {
     if ($('#roll')) $('#roll').onclick = () => humanRoll(false);
     if ($('#blitz')) $('#blitz').onclick = () => humanRoll(true);
     if ($('#cancel')) $('#cancel').onclick = () => { ui.target = null; ui.showRoll = null; render(); };
-    if ($('#to-fortify')) $('#to-fortify').onclick = () => { if (E.endAttack(g)) { ui = { ...freshUI(), amount: ui.amount }; render(); } };
+    if ($('#to-fortify')) $('#to-fortify').onclick = () => { if (E.endAttack(g)) { ui = { ...freshUI(), amount: ui.amount }; save(); render(); } };
     return;
   }
 
@@ -668,6 +668,7 @@ async function runAI() {
       }
       const owner = a?.type === 'attack' ? g.owner[a.to] : null;
       if (!a || !AI.apply(g, a)) { console.error('AI stuck', a); break; }
+      save();
       if (skipAI) continue;
       let extra = 0;
       if (a.type === 'attack') {
@@ -724,7 +725,7 @@ function checkEnd() {
 
 // ---------- Save ----------
 
-function save() { try { localStorage.setItem(SAVE_KEY, E.serialize(g)); } catch {} }
+function save() { if(!g || g.phase==='gameover' || !human().alive)return; try { localStorage.setItem(SAVE_KEY, E.serialize(g)); } catch {} }
 function clearSave() { try { localStorage.removeItem(SAVE_KEY); } catch {} }
 function loadSave() { try { const s = localStorage.getItem(SAVE_KEY); return s ? E.deserialize(s) : null; } catch { return null; } }
 
@@ -749,6 +750,8 @@ $('#continue').onclick = () => { g = loadSave(); if (g) start(); };
 
 function start() {
   $('#setup').hidden = true;
+  $('#exit-modal').hidden=true;
+  armBackGuard();
   save();
   $('#end-modal').hidden = true;
   Object.keys(prevArmies).forEach(k => delete prevArmies[k]);
@@ -776,6 +779,7 @@ $('#btn-menu').onclick = () => { if (!aiRunning) showSetup(); else skipAI = true
 $('#end-new').onclick = () => { $('#end-modal').hidden = true; showSetup(); };
 document.addEventListener('keydown', e => {
   if (e.key === 'Escape') {
+    if(!$('#exit-modal').hidden){$('#exit-modal').hidden=true;return;}
     if(cardTarget){cancelCardTarget();return;}
     if (!$('#cards-modal').hidden && !$('#cards-close').disabled) $('#cards-modal').hidden = true;
     else if (!$('#rules-modal').hidden) $('#rules-modal').hidden = true;
@@ -785,6 +789,44 @@ document.addEventListener('keydown', e => {
 
 function plural(n, one, many = one + 's') { return `${n} ${n === 1 ? one : many}`; }
 function esc(s) { return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]); }
+
+// Best-effort browser Back protection. The OS may still close a PWA without
+// delivering an event, so save at each completed action and on page hiding.
+let allowLeave=false;
+function armBackGuard(){
+  if(history.state?.inCommandGuard)return;
+  try{history.pushState({...(history.state||{}),inCommandGuard:true},'',location.href);}catch{}
+}
+function handleBack(){
+  save();
+  if(!$('#exit-modal').hidden){$('#exit-modal').hidden=true;return;}
+  if(!$('#rules-modal').hidden){$('#rules-modal').hidden=true;return;}
+  if(!$('#cards-modal').hidden){$('#cards-modal').hidden=true;return;}
+  if(cardTarget){cancelCardTarget();return;}
+  const continents=document.querySelector('.continent-details');
+  if(continents?.open){continents.open=false;return;}
+  if(!$('#end-modal').hidden){$('#end-modal').hidden=true;showSetup();return;}
+  $('#exit-modal').hidden=false;
+}
+window.addEventListener('popstate',()=>{
+  if(allowLeave)return;
+  armBackGuard();
+  handleBack();
+});
+$('#exit-stay').onclick=()=>{$('#exit-modal').hidden=true;};
+$('#exit-menu').onclick=()=>{
+  $('#exit-modal').hidden=true;
+  save();
+  if(aiRunning){toast('Finish or skip the computer turn first.');return;}
+  cardTarget=null;showSetup();
+};
+$('#exit-leave').onclick=()=>{
+  save();allowLeave=true;$('#exit-modal').hidden=true;
+  history.back();
+};
+window.addEventListener('pagehide',save);
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')save();});
+document.addEventListener('pointerup',()=>{if(!allowLeave)armBackGuard();},{once:true,capture:true});
 
 // Expose for automated checks.
 window.__inCommand = { get g() { return g; }, E, AI };

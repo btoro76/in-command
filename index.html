@@ -9,7 +9,7 @@
   <meta name="description" content="Conquer territories, build your war chest and play your cards wisely.">
   <link rel="manifest" href="manifest.json">
   <link rel="icon" type="image/png" href="assets/icon-192.png">
-  <link rel="stylesheet" href="css/style.css?v=17">
+  <link rel="stylesheet" href="css/style.css?v=18">
 </head>
 <body>
   <header class="topbar">
@@ -133,7 +133,15 @@
     </div>
   </div>
 
-  <script type="module" src="js/main.js?v=17"></script>
+  <div class="overlay" id="exit-modal" hidden>
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="exit-title">
+      <h2 id="exit-title">Leave In Command?</h2>
+      <p>Your active game is saved automatically. You can continue from the title screen.</p>
+      <div class="row"><button class="btn primary" id="exit-stay">Keep playing</button><button class="btn ghost" id="exit-menu">Title screen</button></div>
+      <button class="btn ghost" id="exit-leave">Leave game</button>
+    </div>
+  </div>
+  <script type="module" src="js/main.js?v=18"></script>
   <script>if("serviceWorker" in navigator) navigator.serviceWorker.register("./sw.js").catch(console.warn);</script>
 </body>
 </html>
