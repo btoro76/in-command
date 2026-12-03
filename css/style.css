@@ -410,31 +410,28 @@ legend { color: var(--muted); font-size: 12px; font-weight: 600; padding: 0; mar
 }
 #exit-modal { z-index:30; }
 
-/* One-screen portrait layout. Reserve a stable action dock for the tallest
-   gameplay phase; the map receives all remaining safe viewport height. */
+/* Full-width, content-sized controls and a flexible portrait map viewport. */
 @media(max-width:900px) and (orientation:portrait){
- html,body{height:100%;height:100dvh;overflow:hidden}
- .layout{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto;flex:1 1 0;min-height:0;overflow:hidden}
- .board{width:100%;height:auto;min-height:0;max-height:none;aspect-ratio:auto;contain:layout paint}
+ .layout{display:flex;flex-direction:column;align-items:stretch;width:100%;min-width:0;flex:1 1 0;min-height:0;overflow:hidden}
+ .board{flex:1 1 auto;width:100%;height:auto;min-height:0;max-height:none;aspect-ratio:auto;contain:layout paint}
  .board #map{position:absolute;inset:0;width:100%;height:100%}
- .side{display:grid;grid-template-rows:clamp(156px,23dvh,210px) auto auto;min-height:0;overflow:visible;flex:none}
- .action-card{min-height:0;overflow:hidden;display:flex;justify-content:center;gap:5px;padding-top:5px;padding-bottom:5px}
+ .side{display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;width:100%;min-width:0;flex:0 0 auto;min-height:0;overflow:visible}
+ .action-card{width:100%;flex:0 0 auto;min-height:0;overflow:visible;justify-content:flex-start;gap:5px;padding-top:8px;padding-bottom:8px}
  .action-card .row:empty{display:none}
- .action-card .btn,.card-strip .btn{height:34px;min-height:34px}
- .action-card .seg button{height:26px}
+ .action-card .btn,.card-strip .btn{height:36px;min-height:36px}
+ .action-card .seg button{height:28px}
  .action-card .hint{line-height:1.25}
- .action-card input[type=range]{min-height:30px;margin-block:0}
+ .action-card input[type=range]{min-height:34px;margin-block:0}
  .action-card .die-row{min-height:22px}
  .action-card .matchup .side-box{padding:2px}
- .status{min-height:0;overflow:visible}
- .map-tools{display:flex!important;top:8px;bottom:auto;left:auto;right:var(--gesture-right);flex-direction:row}
- .map-tools #zoom-in,.map-tools #zoom-out,.map-tools #zoom-reset{display:grid}
- .map-tools .icon-btn{width:34px;height:34px;min-width:34px;background:#17212ce8}
+ .card-strip,.status{width:100%;flex:0 0 auto;min-width:0;min-height:0;overflow:visible}
+ .map-tools{top:8px;bottom:auto;left:auto;right:var(--gesture-right);flex-direction:row}
+ .board:not(.zoomed) .map-tools{display:none}
  .toast{max-width:calc(100% - var(--gesture-left) - var(--gesture-right));white-space:normal;text-align:center;pointer-events:none}
+ .players li,.table-head{padding-block:8px}
 }
 @media(max-width:900px) and (orientation:portrait) and (max-height:700px){
- .side{grid-template-rows:170px auto auto}
- .action-card{gap:3px;padding-top:3px;padding-bottom:3px}
+ .action-card{gap:3px;padding-top:4px;padding-bottom:4px}
  .action-card .btn,.card-strip .btn{height:30px;min-height:30px}
  .players li,.table-head{padding-block:3px}
 }

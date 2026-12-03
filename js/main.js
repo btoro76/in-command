@@ -79,7 +79,7 @@ function fittedBounds(){
  const b=landBounds, rect=svg.getBoundingClientRect();
  if(!rect.width||!rect.height)return {...b};
  const ar=rect.width/rect.height, w=Math.max(b.w,b.h*ar), h=w/ar;
- return {x:b.x+(b.w-w)/2,y:b.y+(b.h-h)/2,w,h};
+ return {x:b.x+(b.w-w)/2,y:b.y,w,h};
 }
 function resizeMap(){
  if(!landBounds||!vb||!base)return;
