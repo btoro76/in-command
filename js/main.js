@@ -62,17 +62,34 @@ function buildMap() {
   }
   const b = lands.getBBox();
   const pad = 14;
-  base = { x: b.x - pad, y: b.y - pad, w: b.width + pad * 2, h: b.height + pad * 2 };
+  landBounds = { x: b.x - pad, y: b.y - pad, w: b.width + pad * 2, h: b.height + pad * 2 };
+  base = fittedBounds();
   const sea = $('#sea-rect');
   Object.entries({ x: base.x - 2000, y: base.y - 2000, width: base.w + 4000, height: base.h + 4000 }).forEach(([k, v]) => sea.setAttribute(k, v));
   vb = { ...base };
   setViewBox();
-  $('#board').style.setProperty('--map-ar', (base.w / base.h).toFixed(3));
+  $('#board').style.setProperty('--map-ar', (landBounds.w / landBounds.h).toFixed(3));
+  resizeMap();
 }
 
 // ---------- Pan & zoom ----------
 
-let base, vb;
+let base, vb, landBounds;
+function fittedBounds(){
+ const b=landBounds, rect=svg.getBoundingClientRect();
+ if(!rect.width||!rect.height)return {...b};
+ const ar=rect.width/rect.height, w=Math.max(b.w,b.h*ar), h=w/ar;
+ return {x:b.x+(b.w-w)/2,y:b.y+(b.h-h)/2,w,h};
+}
+function resizeMap(){
+ if(!landBounds||!vb||!base)return;
+ const old=base, next=fittedBounds(), fraction=Math.min(1,vb.w/old.w);
+ if(Math.abs(next.w-old.w)<.01&&Math.abs(next.h-old.h)<.01)return;
+ const cx=vb.x+vb.w/2, cy=vb.y+vb.h/2;
+ base=next;
+ if(fraction>=.999)vb={...base};else{const w=base.w*fraction,h=base.h*fraction;vb={x:cx-w/2,y:cy-h/2,w,h};clampView();}
+ setViewBox();
+}
 function setViewBox() {
   svg.setAttribute('viewBox', `${vb.x} ${vb.y} ${vb.w} ${vb.h}`);
   $('#board').classList.toggle('zoomed', vb.w < base.w * 0.98);
@@ -90,7 +107,7 @@ function scaleTokens() {
   tokenScale = s;
   for (const id in tok) tok[id].setAttribute('transform', `translate(${pos[id][0]} ${pos[id][1]}) scale(${s.toFixed(3)})`);
 }
-new ResizeObserver(() => scaleTokens()).observe(document.querySelector('#board'));
+new ResizeObserver(() => {resizeMap();scaleTokens();}).observe(document.querySelector('#board'));
 function toSvg(cx, cy) {
   const pt = svg.createSVGPoint(); pt.x = cx; pt.y = cy;
   return pt.matrixTransform(svg.getScreenCTM().inverse());
@@ -104,11 +121,12 @@ function zoomAt(cx, cy, factor) {
 }
 function clampView() {
   if(vb.w>=base.w*0.999){vb={...base};return;}
-  const mx = base.w * 0.25, my = base.h * 0.25;
-  vb.x = Math.min(base.x + base.w - vb.w + mx, Math.max(base.x - mx, vb.x));
-  vb.y = Math.min(base.y + base.h - vb.h + my, Math.max(base.y - my, vb.y));
+  const b=landBounds||base;
+  const mx=Math.max(0,(vb.w-b.w)/2),my=Math.max(0,(vb.h-b.h)/2);
+  vb.x=vb.w>=b.w?b.x-mx:Math.min(b.x+b.w-vb.w,Math.max(b.x,vb.x));
+  vb.y=vb.h>=b.h?b.y-my:Math.min(b.y+b.h-vb.h,Math.max(b.y,vb.y));
 }
-function resetView() { vb = { ...base }; setViewBox(); }
+function resetView() { base=fittedBounds();vb = { ...base }; setViewBox(); }
 
 const pointers = new Map();
 let drag = null;
@@ -408,11 +426,12 @@ function renderAction() {
           <button class="btn danger" id="roll">Roll</button>
           <button class="btn" id="blitz" title="Keep rolling until it falls or you're down to 1">Blitz</button>
         </div>
-        <div class="row"><button class="btn ghost" id="cancel">Change target</button></div>`;
+        <button class="btn ghost" id="cancel">Change target</button>`;
     } else {
       body = `<p class="hint">${ui.sel ? `Attacking from <b>${E.T[ui.sel].name}</b>. Tap a highlighted enemy.` : 'Tap one of your territories with 2+ armies to attack from.'}</p>${rollHTML()}`;
     }
     box.innerHTML = head + body + (mustCards ? '' : `<div class="row"><button class="btn primary" id="to-fortify">End attacks ›</button></div>`);
+    if($('#cancel'))$('#to-fortify').parentElement.prepend($('#cancel'));
     if ($('#cards')) $('#cards').onclick = openCards;
     if ($('#dice')) $('#dice').onclick = e => { const v = +e.target.dataset.v; if (v) { ui.dice = v; renderAction(); } };
     if ($('#roll')) $('#roll').onclick = () => humanRoll(false);
